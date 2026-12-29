@@ -517,7 +517,7 @@ function Deck({ list, filters, render }) {
     window.addEventListener("keydown", keydown);
     return () => window.removeEventListener("keydown", keydown);
   }, [i, list]);
-  return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "binding", style: { "--read": i / Math.max(1, list.length - 1), "--remaining": (list.length - 1 - i) / Math.max(1, list.length - 1) } }, /* @__PURE__ */ React.createElement("div", { className: "deck", ref: rail, "aria-label": "Book pages" }, list.map((p, n) => /* @__PURE__ */ React.createElement(
+  return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "binding", style: { "--read": i / Math.max(1, list.length - 1), "--remaining": (list.length - 1 - i) / Math.max(1, list.length - 1) } }, [3, 2, 1].map((level) => /* @__PURE__ */ React.createElement("div", { key: level, className: level === 3 ? "paperLayer base" : "paperLayer", style: { "--level": level }, "aria-hidden": "true" })), /* @__PURE__ */ React.createElement("div", { className: "deck", ref: rail, "aria-label": "Book pages" }, list.map((p, n) => /* @__PURE__ */ React.createElement(
     "div",
     {
       className: "slide",
