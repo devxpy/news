@@ -97,19 +97,19 @@ function InlineClip({ post, poster, width }) {
     try {
       const url = await resolveClip(post, poster, controller.signal);
       if (slot.current && !slot.current.closest(".slide:not([aria-current=true])")) setSrc(url);
+      else setBusy(false);
     } catch {
+      setBusy(false);
       fail(true);
     } finally {
       clearTimeout(timeout);
       request.current = null;
-      setBusy(false);
     }
   }
   useEffect(() => {
     const el = player.current;
     if (!src || !el) return;
-    if (!el.closest(".slide:not([aria-current=true])")) el.play().catch(() => {
-    });
+    if (!el.closest(".slide:not([aria-current=true])")) el.play().catch(() => setBusy(false));
     return () => el.pause();
   }, [src]);
   return /* @__PURE__ */ React.createElement("div", { className: "clip", ref: slot, style: { width: width || "100%" }, onClick: (e) => e.stopPropagation() }, /* @__PURE__ */ React.createElement("img", { loading: "lazy", src: poster, alt: "" }), src ? /* @__PURE__ */ React.createElement(
@@ -121,16 +121,23 @@ function InlineClip({ post, poster, width }) {
       crossOrigin: "anonymous",
       poster,
       src,
+      onCanPlay: () => setBusy(false),
+      onPlaying: () => setBusy(false),
+      onPause: () => setBusy(false),
+      onWaiting: (e) => {
+        if (!e.currentTarget.paused) setBusy(true);
+      },
       onPlay: (e) => {
         for (const other of document.querySelectorAll(".clip video")) if (other !== e.currentTarget) other.pause();
       },
       onError: () => {
         clipCache.delete(poster);
+        setBusy(false);
         setSrc("");
         fail(true);
       }
     }
-  ) : failed ? /* @__PURE__ */ React.createElement("div", { className: "clipError" }, "Video unavailable", /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("button", { onClick: start }, "Retry"), " \xB7 ", /* @__PURE__ */ React.createElement("a", { href: post, ...external }, "Open on X \u2197"))) : /* @__PURE__ */ React.createElement("button", { type: "button", className: "play", disabled: busy, "aria-label": busy ? "Loading video" : "Play video", onClick: start }, busy ? "\u2026" : /* @__PURE__ */ React.createElement(Icon, { i: "play", fill: true, s: 25 })));
+  ) : failed ? /* @__PURE__ */ React.createElement("div", { className: "clipError" }, "Video unavailable", /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("button", { onClick: start }, "Retry"), " \xB7 ", /* @__PURE__ */ React.createElement("a", { href: post, ...external }, "Open on X \u2197"))) : !busy && /* @__PURE__ */ React.createElement("button", { type: "button", className: "play", "aria-label": "Play video", onClick: start }, /* @__PURE__ */ React.createElement(Icon, { i: "play", fill: true, s: 25 })), busy && /* @__PURE__ */ React.createElement("span", { className: "clipLoader", role: "status", "aria-label": "Loading video" }, /* @__PURE__ */ React.createElement("svg", { viewBox: "0 0 32 32", "aria-hidden": "true", fill: "none", stroke: "currentColor", strokeWidth: "2.8" }, /* @__PURE__ */ React.createElement("circle", { cx: "16", cy: "16", r: "12", opacity: ".23" }), /* @__PURE__ */ React.createElement("circle", { cx: "16", cy: "16", r: "12", strokeLinecap: "round", strokeDasharray: "25 51" }))));
 }
 function Media({ p, q = false, destination }) {
   const list = p.media.filter((m) => !!m[3] === q && !(m[1] === 62 && p.names.length > 2));
