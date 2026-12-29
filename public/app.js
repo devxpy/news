@@ -437,30 +437,25 @@ const LinenSeam = React.memo(function LinenSeam2() {
   return /* @__PURE__ */ React.createElement("div", { className: "seam", role: "scrollbar", "aria-label": "Reading position", "aria-controls": "reading-page", "aria-orientation": "vertical", "aria-valuemin": "0", "aria-valuemax": "100" }, /* @__PURE__ */ React.createElement("svg", { className: "hinge", width: "100%", height: "100%", viewBox: "0 0 28 720", preserveAspectRatio: "none" }, /* @__PURE__ */ React.createElement("defs", null, /* @__PURE__ */ React.createElement("linearGradient", { id: "foldShade" }, /* @__PURE__ */ React.createElement("stop", { stopColor: "#78502e", stopOpacity: ".23" }), /* @__PURE__ */ React.createElement("stop", { offset: ".23", stopColor: "#fff6d9", stopOpacity: ".25" }), /* @__PURE__ */ React.createElement("stop", { offset: ".43", stopColor: "#fffdf0", stopOpacity: ".42" }), /* @__PURE__ */ React.createElement("stop", { offset: ".54", stopColor: "#ac8759", stopOpacity: ".14" }), /* @__PURE__ */ React.createElement("stop", { offset: "1", stopColor: "#ab834e", stopOpacity: "0" })), /* @__PURE__ */ React.createElement("filter", { id: "foldFiber" }, /* @__PURE__ */ React.createElement("feTurbulence", { type: "fractalNoise", baseFrequency: ".7 .48", numOctaves: "3", seed: "7" }), /* @__PURE__ */ React.createElement("feColorMatrix", { type: "saturate", values: "0" })), /* @__PURE__ */ React.createElement("radialGradient", { id: "needle" }, /* @__PURE__ */ React.createElement("stop", { stopColor: "#432814" }), /* @__PURE__ */ React.createElement("stop", { offset: ".29", stopColor: "#72451e" }), /* @__PURE__ */ React.createElement("stop", { offset: ".52", stopColor: "#b79565", stopOpacity: ".8" }), /* @__PURE__ */ React.createElement("stop", { offset: "1", stopColor: "#d6be94", stopOpacity: "0" })), /* @__PURE__ */ React.createElement("linearGradient", { id: "flax", gradientUnits: "userSpaceOnUse", x1: "12.65", x2: "15.35", y1: "0", y2: "0" }, /* @__PURE__ */ React.createElement("stop", { stopColor: "#b08d61" }), /* @__PURE__ */ React.createElement("stop", { offset: ".27", stopColor: "#f2deaf" }), /* @__PURE__ */ React.createElement("stop", { offset: ".57", stopColor: "#fffef3" }), /* @__PURE__ */ React.createElement("stop", { offset: ".81", stopColor: "#f6e6c1" }), /* @__PURE__ */ React.createElement("stop", { offset: "1", stopColor: "#c4a377" })), /* @__PURE__ */ React.createElement("pattern", { id: "twist", patternUnits: "userSpaceOnUse", width: "5", height: "3.6" }, /* @__PURE__ */ React.createElement("path", { d: "M0 -2l5 4M0 1.6l5 4M0 5.2l5 4", stroke: "#966c3e", opacity: ".42", strokeWidth: ".65" }), /* @__PURE__ */ React.createElement("path", { d: "M0 -1l5 4M0 2.6l5 4", stroke: "#fffdf3", opacity: ".72", strokeWidth: ".65" })), /* @__PURE__ */ React.createElement("g", { id: "eye" }, /* @__PURE__ */ React.createElement("ellipse", { rx: "3.45", ry: "4.4", fill: "url(#needle)" }), /* @__PURE__ */ React.createElement("path", { d: "M-1.8 .65Q-1.6 -2.45 .3 -2.2T1.7 -.5", fill: "none", stroke: "#fffbed", strokeWidth: ".72", opacity: ".75" }), /* @__PURE__ */ React.createElement("path", { d: "M-1.4 .8Q-.3 -2.6 1.45 -.1", stroke: "#573722", opacity: ".82", strokeWidth: ".72", fill: "none" }))), /* @__PURE__ */ React.createElement("rect", { width: "28", height: "720", fill: "url(#foldShade)" }), /* @__PURE__ */ React.createElement("path", { d: "M14.3 0Q13.6 78 14.5 130T14 273T14.3 420T14 578T14.4 720", stroke: "#785537", strokeOpacity: ".14", strokeWidth: ".65", fill: "none" }), /* @__PURE__ */ React.createElement("rect", { width: "26", height: "720", filter: "url(#foldFiber)", opacity: ".14" })), /* @__PURE__ */ React.createElement("div", { className: "stitches" }, Array(11).fill(0.12).map((bow, n) => {
     const d = "M14 20 C" + (13.4 + bow) + " 23 " + (14 + bow * 3) + " 54 14 80";
     return /* @__PURE__ */ React.createElement("svg", { key: n, viewBox: "0 0 28 100", preserveAspectRatio: "none" }, /* @__PURE__ */ React.createElement("use", { href: "#eye", x: "14", y: "20" }), /* @__PURE__ */ React.createElement("use", { href: "#eye", transform: "translate(14 80) scale(1 -1)" }), /* @__PURE__ */ React.createElement("g", { fill: "none", strokeLinecap: "round" }, /* @__PURE__ */ React.createElement("path", { d, stroke: "#784b21", strokeOpacity: ".12", strokeWidth: "4.5", transform: "translate(-.65 .55)" }), /* @__PURE__ */ React.createElement("path", { d, stroke: "#603811", strokeOpacity: ".32", strokeWidth: "3", transform: "translate(-.44 .35)" }), /* @__PURE__ */ React.createElement("path", { d, stroke: "url(#flax)", strokeWidth: "2.3" }), /* @__PURE__ */ React.createElement("path", { d, stroke: "url(#twist)", strokeWidth: "2" })));
-  })), /* @__PURE__ */ React.createElement("i", { className: "silk" }));
+  })));
 });
 function readingStep(page) {
   return Math.min(64, Math.max(8, (page.scrollHeight - page.clientHeight) / 6));
 }
 function bindSeam(rail, page) {
   const seam = rail.parentElement.querySelector(".seam");
-  const thread = seam.querySelector(".stitches"), tab = seam.querySelector(".silk");
-  let range = 0, travel = 0, inset = 0, pitch = 0, drag = null;
+  const thread = seam.querySelector(".stitches");
+  let range = 0, pitch = 0, drag = null;
   const clamp = (x) => Math.max(0, Math.min(1, x));
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   function draw() {
     const ratio = range ? clamp(page.scrollTop / range) : 0;
-    const shift = reduced.matches ? 0 : Math.max(0, page.scrollTop) % pitch;
+    const shift = (page.scrollTop % pitch + pitch) % pitch;
     thread.style.transform = "translate3d(0," + -shift + "px,0)";
-    tab.style.transform = "translate3d(0," + (inset + ratio * travel) + "px,0)";
     seam.setAttribute("aria-valuenow", Math.round(ratio * 100));
   }
   function measure() {
     range = Math.max(0, page.scrollHeight - page.clientHeight);
     pitch = thread.firstElementChild.getBoundingClientRect().height || 92;
-    const track = Math.max(1, seam.clientHeight - tab.offsetHeight - 16);
-    travel = Math.min(track, Math.max(1, range));
-    inset = (track - travel) / 2;
     seam.classList.toggle("scrollable", range > 0);
     seam.tabIndex = range ? 0 : -1;
     seam.setAttribute("aria-hidden", String(!range));
@@ -468,12 +463,7 @@ function bindSeam(rail, page) {
   }
   function start(e) {
     if (!range || !e.isPrimary || e.button !== 0 || rail.classList.contains("inMotion")) return;
-    const box = tab.getBoundingClientRect();
-    const center = box.top + box.height / 2;
-    const grab = Math.abs(e.clientY - center) <= box.height / 2 + 6;
-    const top = seam.getBoundingClientRect().top + 8 + box.height / 2 + inset;
-    const target = grab ? page.scrollTop : range * clamp((e.clientY - top) / travel);
-    drag = { x: e.clientX, y: e.clientY, id: e.pointerId, target, origin: grab || inset ? page.scrollTop : target };
+    drag = { x: e.clientX, y: e.clientY, id: e.pointerId, origin: page.scrollTop };
     seam.setPointerCapture(e.pointerId);
   }
   function move(e) {
@@ -487,11 +477,10 @@ function bindSeam(rail, page) {
       }
       drag.active = true;
     }
-    page.scrollTop = drag.origin + dy * range / travel;
+    page.scrollTop = drag.origin + dy;
   }
   function end(e) {
     if (!drag || e.pointerId !== drag.id) return;
-    if (e.type === "pointerup" && !drag.active) page.scrollTo({ top: drag.target, behavior: reduced.matches ? "instant" : "smooth" });
     drag = null;
   }
   function wheel(e) {
