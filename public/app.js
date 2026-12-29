@@ -299,6 +299,101 @@ function PullRefresh({ onRefresh }) {
   return /* @__PURE__ */ React.createElement("div", { ref: marker, className: "pull", role: "status", style: { height: busy ? 48 : distance * 0.52, transition: distance ? "none" : void 0 } }, (distance > 0 || busy) && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("span", { "aria-hidden": "true", className: busy ? "spinning" : "", style: { transform: ready ? "rotate(180deg)" : "none" } }, busy ? "\u21BB" : "\u2193"), busy ? "Refreshing\u2026" : ready ? "Release to refresh" : "Pull to refresh"));
 }
 const initialData = data;
+function paperSamples(kind) {
+  const rate = 24e3;
+  const data2 = new Float32Array(Math.ceil(rate * { turn: 0.32, flutter: 0.115, land: 0.145, cover: 0.26 }[kind]));
+  function layer(start, duration, low, high, gain, attack) {
+    const a = 1 - Math.exp(-2 * Math.PI * low / rate), b = 1 - Math.exp(-2 * Math.PI * high / rate);
+    let bass = 0, air = 0;
+    const first = Math.floor(start * rate), size = Math.floor(duration * rate);
+    for (let j = 0; j < size && first + j < data2.length; j++) {
+      const x = Math.random() * 2 - 1;
+      bass += a * (x - bass);
+      air += b * (x - air);
+      const p = j / size;
+      const env = p < attack ? Math.sin(1.57 * p / attack) : ((1 - p) / (1 - attack)) ** 2;
+      data2[first + j] += (air - bass) * env * gain;
+    }
+  }
+  if (kind === "turn" || kind === "flutter") {
+    const t = kind === "turn" ? 1 : 0.35;
+    layer(0, 0.31 * t, 300, 1800, 0.42, 0.32);
+    layer(0.055 * t, 0.19 * t, 950, 5200, 0.16, 0.45);
+    layer(0.125 * t, 0.15 * t, 180, 870, 0.65, 0.12);
+    for (let n = 0; n < 19; n++) layer((0.012 + Math.random() * 0.19) * t, (9e-3 + Math.random() * 0.026) * t, 650, 6200, 0.05 + Math.random() * 0.13, 0.16);
+  } else {
+    const heavy = kind === "cover";
+    layer(0, heavy ? 0.245 : 0.135, 45, heavy ? 320 : 610, 1.25, 0.07);
+    layer(8e-3, 0.087, 320, 2150, 0.23, 0.09);
+    layer(0.02, 0.062, 1300, 4600, 0.08, 0.23);
+  }
+  return data2;
+}
+const paperSound = (() => {
+  const Audio = window.AudioContext || window.webkitAudioContext;
+  let enabled = !!Audio, ctx, master;
+  const buffers = /* @__PURE__ */ new Map();
+  try {
+    enabled = enabled && localStorage.getItem("issueSounds") !== "off";
+  } catch {
+  }
+  function unlock() {
+    if (!enabled || document.hidden) return;
+    try {
+      if (!ctx) {
+        ctx = new Audio({ latencyHint: "interactive" });
+        master = ctx.createGain();
+        master.connect(ctx.destination);
+      }
+      if (ctx.state === "suspended" || ctx.state === "interrupted") ctx.resume().catch(() => {
+      });
+    } catch {
+      enabled = false;
+    }
+  }
+  function play(kind) {
+    if (!enabled || !master || document.hidden || ctx.state !== "running") return;
+    try {
+      const key = kind + Math.floor(Math.random() * 4);
+      if (!buffers.has(key)) {
+        const samples = paperSamples(kind);
+        const buffer = ctx.createBuffer(1, samples.length, 24e3);
+        buffer.getChannelData(0).set(samples);
+        buffers.set(key, buffer);
+      }
+      const source = ctx.createBufferSource(), volume = ctx.createGain();
+      source.buffer = buffers.get(key);
+      source.playbackRate.value = 0.93 + Math.random() * 0.15;
+      volume.gain.value = { turn: 0.44, flutter: 0.22, land: 0.27, cover: 0.42 }[kind] * (0.9 + Math.random() * 0.16);
+      source.connect(volume);
+      volume.connect(master);
+      source.onended = () => {
+        source.disconnect();
+        volume.disconnect();
+      };
+      source.start();
+    } catch {
+    }
+  }
+  function toggle() {
+    enabled = !enabled;
+    if (enabled) unlock();
+    if (master) master.gain.setTargetAtTime(enabled ? 1 : 0, ctx.currentTime, 9e-3);
+    try {
+      localStorage.setItem("issueSounds", enabled ? "on" : "off");
+    } catch {
+    }
+    if (enabled) play("flutter");
+    return enabled;
+  }
+  return { unlock, play, toggle, get enabled() {
+    return enabled;
+  }, available: !!Audio };
+})();
+function PageSounds() {
+  const [on, setOn] = state(paperSound.enabled);
+  return paperSound.available ? /* @__PURE__ */ React.createElement("button", { className: "soundSwitch", role: "switch", "aria-label": "Page sounds", "aria-checked": on, onClick: () => setOn(paperSound.toggle()) }, "Page sounds", /* @__PURE__ */ React.createElement("span", null, on ? "On" : "Off")) : null;
+}
 const LinenSeam = React.memo(function LinenSeam2() {
   return /* @__PURE__ */ React.createElement("div", { className: "seam", "aria-hidden": "true" }, /* @__PURE__ */ React.createElement("svg", { className: "hinge", width: "100%", height: "100%", viewBox: "0 0 28 720", preserveAspectRatio: "none" }, /* @__PURE__ */ React.createElement("defs", null, /* @__PURE__ */ React.createElement("linearGradient", { id: "foldShade" }, /* @__PURE__ */ React.createElement("stop", { stopColor: "#78502e", stopOpacity: ".23" }), /* @__PURE__ */ React.createElement("stop", { offset: ".23", stopColor: "#fff6d9", stopOpacity: ".25" }), /* @__PURE__ */ React.createElement("stop", { offset: ".43", stopColor: "#fffdf0", stopOpacity: ".42" }), /* @__PURE__ */ React.createElement("stop", { offset: ".54", stopColor: "#ac8759", stopOpacity: ".14" }), /* @__PURE__ */ React.createElement("stop", { offset: "1", stopColor: "#ab834e", stopOpacity: "0" })), /* @__PURE__ */ React.createElement("filter", { id: "foldFiber" }, /* @__PURE__ */ React.createElement("feTurbulence", { type: "fractalNoise", baseFrequency: ".7 .48", numOctaves: "3", seed: "7" }), /* @__PURE__ */ React.createElement("feColorMatrix", { type: "saturate", values: "0" })), /* @__PURE__ */ React.createElement("radialGradient", { id: "needle" }, /* @__PURE__ */ React.createElement("stop", { stopColor: "#432814" }), /* @__PURE__ */ React.createElement("stop", { offset: ".29", stopColor: "#72451e" }), /* @__PURE__ */ React.createElement("stop", { offset: ".52", stopColor: "#b79565", stopOpacity: ".8" }), /* @__PURE__ */ React.createElement("stop", { offset: "1", stopColor: "#d6be94", stopOpacity: "0" })), /* @__PURE__ */ React.createElement("linearGradient", { id: "flax", gradientUnits: "userSpaceOnUse", x1: "12.65", x2: "15.35", y1: "0", y2: "0" }, /* @__PURE__ */ React.createElement("stop", { stopColor: "#b08d61" }), /* @__PURE__ */ React.createElement("stop", { offset: ".27", stopColor: "#f2deaf" }), /* @__PURE__ */ React.createElement("stop", { offset: ".57", stopColor: "#fffef3" }), /* @__PURE__ */ React.createElement("stop", { offset: ".81", stopColor: "#f6e6c1" }), /* @__PURE__ */ React.createElement("stop", { offset: "1", stopColor: "#c4a377" })), /* @__PURE__ */ React.createElement("pattern", { id: "twist", patternUnits: "userSpaceOnUse", width: "5", height: "3.6" }, /* @__PURE__ */ React.createElement("path", { d: "M0 -2l5 4M0 1.6l5 4M0 5.2l5 4", stroke: "#966c3e", opacity: ".42", strokeWidth: ".65" }), /* @__PURE__ */ React.createElement("path", { d: "M0 -1l5 4M0 2.6l5 4", stroke: "#fffdf3", opacity: ".72", strokeWidth: ".65" })), /* @__PURE__ */ React.createElement("g", { id: "eye" }, /* @__PURE__ */ React.createElement("ellipse", { rx: "3.45", ry: "4.4", fill: "url(#needle)" }), /* @__PURE__ */ React.createElement("path", { d: "M-1.8 .65Q-1.6 -2.45 .3 -2.2T1.7 -.5", fill: "none", stroke: "#fffbed", strokeWidth: ".72", opacity: ".75" }), /* @__PURE__ */ React.createElement("path", { d: "M-1.4 .8Q-.3 -2.6 1.45 -.1", stroke: "#573722", opacity: ".82", strokeWidth: ".72", fill: "none" }))), /* @__PURE__ */ React.createElement("rect", { width: "28", height: "720", fill: "url(#foldShade)" }), /* @__PURE__ */ React.createElement("path", { d: "M14.3 0Q13.6 78 14.5 130T14 273T14.3 420T14 578T14.4 720", stroke: "#785537", strokeOpacity: ".14", strokeWidth: ".65", fill: "none" }), /* @__PURE__ */ React.createElement("rect", { width: "26", height: "720", filter: "url(#foldFiber)", opacity: ".14" })), /* @__PURE__ */ React.createElement("div", { className: "stitches" }, [0.28, -0.22, 0.13, -0.32, 0.18, -0.1, 0.24, -0.2, 0.1].map((bow, n) => {
     const d = "M14 20 C" + (13.4 + bow) + " 23 " + (14 + bow * 3) + " 54 14 80";
@@ -400,6 +495,7 @@ function PageScrubber({ list, current, rail, render, commit, offsets }) {
     const target = index ?? landing;
     desired.current = target;
     if (target == null || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      if (landing != null && landing !== current) paperSound.play("turn");
       setFlip(null);
       return;
     }
@@ -448,7 +544,7 @@ function bendSheet({ grip, w, h, mask, face, flap, ridge }, p, fold = 1) {
   ridge.style.transform = "scaleX(" + Math.min(1, lift * 1.6) * Math.sqrt(fold) + ")";
   flap.style.opacity = Math.min(1, lift * 10);
 }
-function advanceStack(stack, target, ms) {
+function advanceStack(stack, target, ms, sound) {
   const pages = stack.pages;
   const first = pages[0].n, last = pages[pages.length - 1].n;
   const gap = Math.max(target - last, first - target, 0);
@@ -460,6 +556,7 @@ function advanceStack(stack, target, ms) {
     const stride = Math.min(gap, stack.stride);
     if (target > last) pages.push({ n: last + stride, p: 0 });
     else pages.unshift({ n: first - stride, p: 1 });
+    sound?.("flutter");
     stack.elapsed = 0;
     changed = true;
   }
@@ -512,12 +609,13 @@ function ScrubFlip({ from, desired, render, list, offsets, finish }) {
       if (target == null) return;
       const s = stack.current;
       const ms = Math.max(0, Math.min(50, now - last));
-      const changed = advanceStack(s, target, ms);
+      const changed = advanceStack(s, target, ms, paperSound.play);
       const depth = s.pages.length - 1;
       const fold = depth >= 4 ? 0.23 : depth === 3 ? 0.31 : depth === 2 ? 0.5 : 1;
       s.fold = (s.fold ?? 1) + (fold - (s.fold ?? 1)) * (1 - Math.exp(-ms / 56));
       last = now;
       if (s.pages.length === 1 && s.pages[0].n === target) {
+        paperSound.play("land");
         finish(target);
         return;
       }
@@ -531,7 +629,7 @@ function ScrubFlip({ from, desired, render, list, offsets, finish }) {
   return /* @__PURE__ */ React.createElement("div", { ref: root, className: "pageSample turning", inert: "", "aria-hidden": "true" }, visible.map((n) => /* @__PURE__ */ React.createElement("div", { key: n, className: "mask", style: { zIndex: list.length - n } }, /* @__PURE__ */ React.createElement("div", { className: "leaf" }, render(list[n])), /* @__PURE__ */ React.createElement("div", { className: "reverse" }), /* @__PURE__ */ React.createElement("div", { className: "ridge" }))));
 }
 const MemoScrubFlip = React.memo(ScrubFlip);
-function bindTurn(el, index, commit, offset, exitIssue) {
+function bindTurn(el, index, commit, offset, exitIssue, sound) {
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
   let drag = null, turn = null, frame = 0, settling = false, block = false, lastWheel = -Infinity;
   const clamp = (x) => Math.max(0, Math.min(1, x));
@@ -571,6 +669,10 @@ function bindTurn(el, index, commit, offset, exitIssue) {
       if (reduce.matches) book.style.opacity = String(1 - shown);
       else book.style.transform = "translate3d(" + -dir * progress * w + "px,0,0)";
       return;
+    }
+    if (progress > 0.07 && !turn.rustled) {
+      turn.rustled = true;
+      sound?.("turn");
     }
     const p = dir > 0 ? progress : 1 - progress;
     if (reduce.matches) {
@@ -614,6 +716,7 @@ function bindTurn(el, index, commit, offset, exitIssue) {
         frame = requestAnimationFrame(tick);
         return;
       }
+      if (complete && !turn.book && !reduce.matches) sound?.("land");
       if (complete) ReactDOM.flushSync(() => turn.book ? exitIssue() : commit(dest));
       else clear();
     };
@@ -727,7 +830,7 @@ function Deck({ list, filters, render, exitIssue }) {
     const controller = bindTurn(el, i, setActive, (n) => offsets.current.get(list[n].url) || 0, () => {
       save(i);
       exitIssue();
-    });
+    }, paperSound.play);
     motion.current = controller;
     return () => controller.dispose();
   }, [i, list]);
@@ -820,6 +923,7 @@ function App() {
   const [contents, setContents] = state(false);
   const drawer = useRef(null);
   function showStand(flag) {
+    if (cards && stand !== flag) paperSound.play("cover");
     setStand(flag);
     setContents(false);
     window.scrollTo(0, 0);
@@ -851,6 +955,14 @@ function App() {
       return true;
     }
   });
+  useEffect(() => {
+    if (!cards) return;
+    const events = ["pointerdown", "touchend", "keydown", "click"];
+    for (const name of events) window.addEventListener(name, paperSound.unlock, true);
+    return () => {
+      for (const name of events) window.removeEventListener(name, paperSound.unlock, true);
+    };
+  }, [cards]);
   const switchMode = () => {
     showStand(!cards);
     mode(!cards);
@@ -967,7 +1079,7 @@ function App() {
   } }, t))), /* @__PURE__ */ React.createElement("select", { "aria-label": "Content", value: type, onChange: (e) => {
     setType(e.target.value);
     reset();
-  } }, /* @__PURE__ */ React.createElement("option", { value: "" }, "All types"), /* @__PURE__ */ React.createElement("option", { value: "papers" }, "Papers"), /* @__PURE__ */ React.createElement("option", { value: "summaries" }, "Summaries")), tech && /* @__PURE__ */ React.createElement("select", { "aria-label": "Topic", value: topic, onChange: (e) => pick(e.target.value) }, topics.map((t) => /* @__PURE__ */ React.createElement("option", { key: t }, t))), /* @__PURE__ */ React.createElement("div", { className: "panelEnd" }, /* @__PURE__ */ React.createElement("button", { onClick: switchMode }, "Vertical feed"), /* @__PURE__ */ React.createElement("button", { onClick: () => setContents(false) }, "Read issue \u2192")))), /* @__PURE__ */ React.createElement(PullRefresh, { key: String(cards), onRefresh: refresh }), !cards && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "compact" }, search), /* @__PURE__ */ React.createElement("div", { className: "summary" }, /* @__PURE__ */ React.createElement("span", { "aria-live": "polite" }, fmt(list.length), " ", list.length === 1 ? "post" : "posts"), /* @__PURE__ */ React.createElement("select", { "aria-label": "Content", value: type, onChange: (e) => {
+  } }, /* @__PURE__ */ React.createElement("option", { value: "" }, "All types"), /* @__PURE__ */ React.createElement("option", { value: "papers" }, "Papers"), /* @__PURE__ */ React.createElement("option", { value: "summaries" }, "Summaries")), tech && /* @__PURE__ */ React.createElement("select", { "aria-label": "Topic", value: topic, onChange: (e) => pick(e.target.value) }, topics.map((t) => /* @__PURE__ */ React.createElement("option", { key: t }, t))), /* @__PURE__ */ React.createElement(PageSounds, null), /* @__PURE__ */ React.createElement("div", { className: "panelEnd" }, /* @__PURE__ */ React.createElement("button", { onClick: switchMode }, "Vertical feed"), /* @__PURE__ */ React.createElement("button", { onClick: () => setContents(false) }, "Read issue \u2192")))), /* @__PURE__ */ React.createElement(PullRefresh, { key: String(cards), onRefresh: refresh }), !cards && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "compact" }, search), /* @__PURE__ */ React.createElement("div", { className: "summary" }, /* @__PURE__ */ React.createElement("span", { "aria-live": "polite" }, fmt(list.length), " ", list.length === 1 ? "post" : "posts"), /* @__PURE__ */ React.createElement("select", { "aria-label": "Content", value: type, onChange: (e) => {
     setType(e.target.value);
     reset();
   } }, /* @__PURE__ */ React.createElement("option", { value: "" }, "All types"), /* @__PURE__ */ React.createElement("option", { value: "papers" }, "Papers"), /* @__PURE__ */ React.createElement("option", { value: "summaries" }, "Summaries")), tech && /* @__PURE__ */ React.createElement("select", { className: "compact", "aria-label": "Topic", value: topic, onChange: (e) => pick(e.target.value) }, topics.map((t) => /* @__PURE__ */ React.createElement("option", { key: t }, t))), chooseDate)), cards && list.length > 0 ? /* @__PURE__ */ React.createElement(Deck, { exitIssue: () => showStand(true), key: filterKey(filters), list, filters, render }) : /* @__PURE__ */ React.createElement(React.Fragment, null, list.slice(0, limit).map(render), /* @__PURE__ */ React.createElement("div", { ref: bottom, className: "end" }, !list.length ? view === "Bookmarks" && !saved.length ? "Bookmark a post to save it here." : "No matching posts for this date" : limit >= list.length ? "End of archive" : "Loading\u2026", !list.length && (query || type || !cards && day !== today || topic !== topics[0]) && /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("button", { className: "blue", onClick: clear }, "Clear filters"))))), !cards && /* @__PURE__ */ React.createElement("aside", null, search, /* @__PURE__ */ React.createElement("section", { className: "topics" }, /* @__PURE__ */ React.createElement("h2", null, cards && /* @__PURE__ */ React.createElement("span", { className: "ornament" }, "\u2767"), tech ? cards ? "Contents" : "Topics" : "Archive"), tech ? topics.map((t) => /* @__PURE__ */ React.createElement("button", { key: t, "aria-pressed": topic === t, onClick: () => pick(t) }, t, /* @__PURE__ */ React.createElement("span", null, fmt(t === topics[0] ? base.length : base.filter((p) => p.topics.includes(t)).length)))) : /* @__PURE__ */ React.createElement("p", null, view === "Bookmarks" ? "Bookmarks are saved in this browser." : "All " + fmt(data2.length) + " archived posts, including " + fmt(data2.filter((p) => p.older).length) + " older posts.")), /* @__PURE__ */ React.createElement("footer", null, "Dates shown in your local time", /* @__PURE__ */ React.createElement("br", null), tech ? "Tech updates focuses on releases, research and engineering news. Promotions and testimonials stay in All posts. " : "Post links open on X.")), toast && /* @__PURE__ */ React.createElement("div", { className: "toast" }, toast)));
