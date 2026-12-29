@@ -297,6 +297,23 @@ body:has(.shelfOpen),.shelfPreview{background:radial-gradient(ellipse at 50% 20%
 .byline .profile{display:flex;align-items:center;min-width:0;gap:4px;cursor:pointer}
 .byline .profile:hover b,.byline .profile:hover span:last-child{text-decoration:underline}
 .byline .postTime{flex:none}
+html:has(.photoView[open]),body:has(.photoView[open]){overflow:hidden;overscroll-behavior:none}
+.openPhoto{cursor:zoom-in;-webkit-user-drag:none}
+.openPhoto:focus-visible{outline:3px solid #c58642;outline-offset:-3px}
+.photoView{position:fixed;inset:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;margin:0;border:0;padding:0;overflow:hidden;background:#090909;color:white;font:15px system-ui;overscroll-behavior:none}
+.photoView::backdrop{background:#090909}
+.photoStage{position:absolute;inset:0;display:grid;place-items:center;touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden}
+.photoStage img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.photoView button,.photoNav{background:#151515bf;color:white;border:1px solid #ffffff32;border-radius:50%;backdrop-filter:blur(12px)}
+.photoView button{width:44px;height:44px}
+.photoView button:disabled{opacity:.32;cursor:default}
+.photoView button:enabled:hover{color:white;background:#454545bd}
+.photoView svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.photoClose,.photoZoom{position:absolute;top:calc(12px + env(safe-area-inset-top,0px))}
+.photoClose{left:calc(14px + env(safe-area-inset-left,0px))}
+.photoZoom{right:calc(14px + env(safe-area-inset-right,0px))}
+.photoNav{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;border-radius:30px;padding:2px;gap:10px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.photoNav button{border:0;background:transparent;backdrop-filter:none}
 .binding .seam{overflow:hidden;width:27px;box-shadow:none;border-radius:4px 0 0 4px;isolation:isolate}
 .hinge,.stitches{position:absolute;inset:0}
 .stitches{display:flex;flex-direction:column;pointer-events:none}

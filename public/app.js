@@ -139,14 +139,170 @@ function InlineClip({ post, poster, width }) {
     }
   ) : failed ? /* @__PURE__ */ React.createElement("div", { className: "clipError" }, "Video unavailable", /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("button", { onClick: start }, "Retry"), " \xB7 ", /* @__PURE__ */ React.createElement("a", { href: post, ...external }, "Open on X \u2197"))) : !busy && /* @__PURE__ */ React.createElement("button", { type: "button", className: "play", "aria-label": "Play video", onClick: start }, /* @__PURE__ */ React.createElement(Icon, { i: "play", fill: true, s: 25 })), busy && /* @__PURE__ */ React.createElement("span", { className: "clipLoader", role: "status", "aria-label": "Loading video" }, /* @__PURE__ */ React.createElement("svg", { viewBox: "0 0 32 32", "aria-hidden": "true", fill: "none", stroke: "currentColor", strokeWidth: "2.8" }, /* @__PURE__ */ React.createElement("circle", { cx: "16", cy: "16", r: "12", opacity: ".23" }), /* @__PURE__ */ React.createElement("circle", { cx: "16", cy: "16", r: "12", strokeLinecap: "round", strokeDasharray: "25 51" }))));
 }
+const Gallery = React.createContext(null);
+function PhotoRoot({ children }) {
+  const [gallery, open] = state(null);
+  return /* @__PURE__ */ React.createElement(Gallery.Provider, { value: open }, children, gallery && /* @__PURE__ */ React.createElement(PhotoViewer, { ...gallery, dismiss: () => open(null) }));
+}
+function Photo({ src, photos = [src], width }) {
+  const open = React.useContext(Gallery);
+  const index = photos.indexOf(src);
+  const show = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    open({ photos, index });
+  };
+  return /* @__PURE__ */ React.createElement(
+    "img",
+    {
+      className: "openPhoto",
+      loading: "lazy",
+      src,
+      style: width ? { width } : void 0,
+      alt: photos.length > 1 ? "View photo " + (index + 1) + " of " + photos.length : "View photo",
+      role: "button",
+      tabIndex: 0,
+      onClick: show,
+      onKeyDown: (e) => {
+        if (e.key === "Enter" || e.key === " ") show(e);
+      },
+      onError: (e) => e.currentTarget.classList.add("failed")
+    }
+  );
+}
+function largePhoto(src) {
+  const url = new URL(src);
+  if (url.origin === "https://pbs.twimg.com" && url.pathname.startsWith("/media/") && url.searchParams.has("name")) url.searchParams.set("name", "orig");
+  return url.href;
+}
+function PhotoViewer({ photos, index, dismiss }) {
+  const modal = useRef(null), surface = useRef(null), image = useRef(null);
+  const [at, setAt] = state(index), [zoomed, zoom] = state(false), [broken, fail] = state(false);
+  const points = useRef(/* @__PURE__ */ new Map()), gesture = useRef(null), tap = useRef(null);
+  const pose = useRef({ scale: 1, x: 0, y: 0 });
+  const src = photos[at], count = photos.length;
+  function place(scale = 1, x = 0, y = 0) {
+    const node = image.current;
+    if (!node) return;
+    const w = node.clientWidth, h = node.clientHeight;
+    const fit = Math.min(w / (node.naturalWidth || w), h / (node.naturalHeight || h));
+    const limit = (v, b) => Math.sign(v) * Math.min(Math.abs(v), Math.max(0, b / 2));
+    x = limit(x, (node.naturalWidth || w) * fit * scale - w);
+    y = limit(y, (node.naturalHeight || h) * fit * scale - h);
+    if (pose.current.scale > 1 !== scale > 1) zoom(scale > 1);
+    pose.current = { scale, x, y };
+    node.style.transform = "translate3d(" + x + "px," + y + "px,0) scale(" + scale + ")";
+  }
+  function toggle(x = 0, y = 0) {
+    if (pose.current.scale > 1) place();
+    else place(2.5, -1.5 * x, -1.5 * y);
+  }
+  function go(delta) {
+    const next = at + delta;
+    if (next < 0 || next >= count) return;
+    points.current.clear();
+    tap.current = gesture.current = null;
+    place();
+    fail(false);
+    setAt(next);
+  }
+  React.useLayoutEffect(() => {
+    const dialog = modal.current, previous = document.activeElement;
+    for (const clip of document.querySelectorAll(".clip video")) clip.pause();
+    dialog.showModal();
+    const reset = () => place();
+    window.addEventListener("resize", reset);
+    return () => {
+      window.removeEventListener("resize", reset);
+      dialog.close();
+      previous?.focus({ preventScroll: true });
+    };
+  }, []);
+  function point(e) {
+    const box = surface.current.getBoundingClientRect();
+    return { x: e.clientX - box.left - box.width / 2, y: e.clientY - box.top - box.height / 2 };
+  }
+  function pair() {
+    const [a, b] = points.current.values();
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) };
+  }
+  function down(e) {
+    if (e.button !== 0 || points.current.size >= 2) return;
+    const p = point(e);
+    surface.current.setPointerCapture(e.pointerId);
+    points.current.set(e.pointerId, p);
+    gesture.current = { start: points.current.size === 2 ? pair() : p, base: pose.current };
+  }
+  function move(e) {
+    if (!points.current.has(e.pointerId)) return;
+    const p = point(e);
+    points.current.set(e.pointerId, p);
+    const { start, base } = gesture.current;
+    if (points.current.size === 2) {
+      const c = pair(), s = Math.min(5, Math.max(1, base.scale * c.d / start.d));
+      place(s, c.x + (base.x - start.x) * s / base.scale, c.y + (base.y - start.y) * s / base.scale);
+    } else if (base.scale > 1) place(base.scale, base.x + p.x - start.x, base.y + p.y - start.y);
+  }
+  function up(e) {
+    if (!points.current.delete(e.pointerId)) return;
+    const { start, base, skip } = gesture.current;
+    if (points.current.size) {
+      gesture.current = { start: points.current.values().next().value, base: pose.current, skip: true };
+      tap.current = null;
+      return;
+    }
+    if (skip || e.type !== "pointerup") return;
+    const p = point(e), dx = p.x - start.x, dy = p.y - start.y;
+    if (Math.hypot(dx, dy) < 9) {
+      const prev = tap.current;
+      if (prev && e.timeStamp - prev.time < 310 && Math.hypot(p.x - prev.x, p.y - prev.y) < 36) {
+        tap.current = null;
+        toggle(p.x, p.y);
+      } else tap.current = { ...p, time: e.timeStamp };
+    } else if (base.scale === 1) {
+      if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.15) go(dx < 0 ? 1 : -1);
+      else if (dy > 95 && dy > Math.abs(dx) * 1.4) dismiss();
+    }
+  }
+  function keys(e) {
+    e.stopPropagation();
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      e.preventDefault();
+      go(e.key === "ArrowLeft" ? -1 : 1);
+    }
+    if (e.key === "Escape") {
+      e.preventDefault();
+      dismiss();
+    }
+  }
+  return /* @__PURE__ */ React.createElement("dialog", { className: "photoView", "aria-label": "Photo viewer", ref: modal, onKeyDown: keys, onCancel: (e) => {
+    e.preventDefault();
+    dismiss();
+  } }, /* @__PURE__ */ React.createElement("div", { className: "photoStage", ref: surface, onPointerDown: down, onPointerMove: move, onPointerUp: up, onPointerCancel: up, onLostPointerCapture: up }, /* @__PURE__ */ React.createElement(
+    "img",
+    {
+      ref: image,
+      key: src,
+      alt: "Photo " + (at + 1) + " of " + count,
+      src: largePhoto(src),
+      draggable: false,
+      onError: (e) => {
+        if (e.currentTarget.src !== src) e.currentTarget.src = src;
+        else fail(true);
+      },
+      hidden: broken
+    }
+  ), broken && /* @__PURE__ */ React.createElement("span", { role: "status" }, "Photo unavailable")), /* @__PURE__ */ React.createElement("button", { className: "photoClose", "aria-label": "Close photo viewer", onClick: dismiss }, /* @__PURE__ */ React.createElement("svg", { viewBox: "0 0 24 24" }, /* @__PURE__ */ React.createElement("path", { d: "m6 6 12 12M6 18 18 6" }))), !broken && /* @__PURE__ */ React.createElement("button", { className: "photoZoom", "aria-label": zoomed ? "Zoom out" : "Zoom in", onClick: () => toggle() }, /* @__PURE__ */ React.createElement("svg", { viewBox: "0 0 24 24" }, /* @__PURE__ */ React.createElement("circle", { cx: "10", cy: "10", r: "7" }), /* @__PURE__ */ React.createElement("path", { d: "m15 15 6 6M7 10h6" }), !zoomed && /* @__PURE__ */ React.createElement("path", { d: "M10 7v6" }))), count > 1 && /* @__PURE__ */ React.createElement("div", { className: "photoNav" }, /* @__PURE__ */ React.createElement("button", { disabled: !at, "aria-label": "Previous photo", onClick: () => go(-1) }, /* @__PURE__ */ React.createElement("svg", { viewBox: "0 0 24 24" }, /* @__PURE__ */ React.createElement("path", { d: "m15 5-7 7 7 7" }))), /* @__PURE__ */ React.createElement("span", { "aria-live": "polite" }, at + 1, " of ", count), /* @__PURE__ */ React.createElement("button", { disabled: at === count - 1, "aria-label": "Next photo", onClick: () => go(1) }, /* @__PURE__ */ React.createElement("svg", { viewBox: "0 0 24 24" }, /* @__PURE__ */ React.createElement("path", { d: "m9 5 7 7-7 7" })))));
+}
 function Media({ p, q = false, destination }) {
   const list = p.media.filter((m) => !!m[3] === q && !(m[1] === 62 && p.names.length > 2));
   if (!list.length) return null;
   const isClip = (m) => /\/(?:amplify|ext_tw|tweet)_video_thumb\//.test(m[0]) || p.video && m === p.media[0] && !p.media.some((x) => x[0].includes("_video_thumb/"));
   const [, width, height] = list[0], video = list.some(isClip), multi = list.length > 1;
   const linked = destination && p.card && !video && !multi;
+  const photos = list.filter((m) => !isClip(m) && m[0].startsWith("https://pbs.twimg.com/media/")).map((m) => m[0]);
   const Tag = linked ? "a" : "div";
-  return /* @__PURE__ */ React.createElement(Tag, { ...linked ? { href: destination, ...external } : {}, className: "media" + (!multi && height > width ? " portrait" : "") + (multi ? " multi" : "") + (video ? " video" : "") + (p.source && p.card && !destination && !video ? " unresolved" : ""), style: { "--ratio": (width || 516) / (height || 290), width: multi || width > 490 ? "100%" : width + 2, aspectRatio: multi ? "518 / " + Math.min(520, height || 390) : (width || 516) + 2 + " / " + ((height || 290) + 2) } }, list.map(([src, w, h], i) => isClip(list[i]) ? /* @__PURE__ */ React.createElement(InlineClip, { key: src, post: p.url, poster: src, width: multi ? w : void 0 }) : /* @__PURE__ */ React.createElement("img", { key: i, loading: "lazy", src, style: multi ? { width: w } : void 0, alt: linked || p.card && p.source && !video ? "" : "View image on X", onError: (e) => e.currentTarget.classList.add("failed") })), p.card && !video && /* @__PURE__ */ React.createElement("span", { className: "caption" }, p.card));
+  return /* @__PURE__ */ React.createElement(Tag, { ...linked ? { href: destination, ...external } : {}, className: "media" + (!multi && height > width ? " portrait" : "") + (multi ? " multi" : "") + (video ? " video" : "") + (p.source && p.card && !destination && !video ? " unresolved" : ""), style: { "--ratio": (width || 516) / (height || 290), width: multi || width > 490 ? "100%" : width + 2, aspectRatio: multi ? "518 / " + Math.min(520, height || 390) : (width || 516) + 2 + " / " + ((height || 290) + 2) } }, list.map(([src, w, h], i) => isClip(list[i]) ? /* @__PURE__ */ React.createElement(InlineClip, { key: src, post: p.url, poster: src, width: multi ? w : void 0 }) : !linked && photos.includes(src) ? /* @__PURE__ */ React.createElement(Photo, { key: src, src, photos, width: multi ? w : void 0 }) : /* @__PURE__ */ React.createElement("img", { key: i, loading: "lazy", src, style: multi ? { width: w } : void 0, alt: linked || p.card && p.source && !video ? "" : "View image on X", onError: (e) => e.currentTarget.classList.add("failed") })), p.card && !video && /* @__PURE__ */ React.createElement("span", { className: "caption" }, p.card));
 }
 function ArticlePreview({ value }) {
   const [kind, title, ...body] = value.split("\n");
@@ -178,11 +334,12 @@ async function sharePost(url, copy) {
 }
 function Card({ p, marked, bookmark, copy, book }) {
   const destination = cardLink(p);
+  const nestedImage = p.media.find((m) => m[1] === 62)?.[0];
   let thumb = p.media.find((x) => x[3] && x[1] === 99), [open, set] = state(false), [main, quote] = p.names;
   return /* @__PURE__ */ React.createElement("article", { "data-id": p.url.split("/").pop(), style: { "--estimate": (p.height || 350) + "px" } }, book && /* @__PURE__ */ React.createElement("div", { className: "folio" }, /* @__PURE__ */ React.createElement("i", { "aria-hidden": "true" }, "\u2766"), /* @__PURE__ */ React.createElement("button", { title: marked ? "Remove bookmark" : "Bookmark this page", "aria-pressed": marked, className: "ribbon", onClick: () => bookmark(p.url) }, /* @__PURE__ */ React.createElement(Icon, { i: "bookmark", fill: marked, s: 15 }))), p.ctx && /* @__PURE__ */ React.createElement("div", { className: "ctx" }, /* @__PURE__ */ React.createElement(Icon, { i: "repeat-2", s: 16 }), p.ctx), /* @__PURE__ */ React.createElement("div", { className: "row" }, /* @__PURE__ */ React.createElement("a", { href: profileURL(main[1]), "aria-label": main[1] + " profile", ...external }, /* @__PURE__ */ React.createElement(Avatar, { name: main[0], url: main[4] })), /* @__PURE__ */ React.createElement("div", { className: "body" }, /* @__PURE__ */ React.createElement("div", { className: "heading", style: { marginBottom: p.height && [78, 94, 92, 108].includes(p.height - p.lines[0] - (p.more ? 20 : 0) - (p.media[0]?.[2] || 0)) ? 2 : 4 } }, /* @__PURE__ */ React.createElement(Byline, { n: main, utc: p.utc, post: p.url }), /* @__PURE__ */ React.createElement("button", { title: "More", onClick: () => set(!open) }, /* @__PURE__ */ React.createElement(Icon, { i: "ellipsis", s: 18 })), open && /* @__PURE__ */ React.createElement("div", { className: "menu", onClick: () => set(false) }, /* @__PURE__ */ React.createElement("a", { href: p.url, ...external }, "Open on X"), /* @__PURE__ */ React.createElement("button", { onClick: () => copy(p.url) }, "Copy link"), /* @__PURE__ */ React.createElement("button", { onClick: () => bookmark(p.url) }, marked ? "Remove bookmark" : "Bookmark locally"))), /* @__PURE__ */ React.createElement("div", { className: "content", onClick: (e) => {
     if (e.defaultPrevented || e.target.closest("a,button,.unresolved") || window.getSelection()?.toString()) return;
     window.open(p.url, "_blank", "noopener,noreferrer");
-  } }, p.tags.map((t) => /* @__PURE__ */ React.createElement("div", { className: "tag", key: t }, t)), p.reply && /* @__PURE__ */ React.createElement("div", { className: "muted" }, p.reply), /* @__PURE__ */ React.createElement(Text, { value: p.texts[0], lines: p.lines[0] }), p.grok && /* @__PURE__ */ React.createElement("div", { className: "grokcard" }, /* @__PURE__ */ React.createElement("div", null, p.grok)), p.more && !p.grok && /* @__PURE__ */ React.createElement("div", { className: "blue" }, "Read full post on X"), /* @__PURE__ */ React.createElement(Media, { p, destination }), p.article && !quote && /* @__PURE__ */ React.createElement(ArticlePreview, { value: p.article }), p.card && !p.media.length && (destination ? /* @__PURE__ */ React.createElement("a", { className: "cardTarget", href: destination, ...external }, /* @__PURE__ */ React.createElement(Preview, { value: p.card })) : /* @__PURE__ */ React.createElement(Preview, { value: p.card, unresolved: !!p.source })), quote && /* @__PURE__ */ React.createElement("div", { className: "quote" + (thumb ? " thumb" : "") }, thumb && /* @__PURE__ */ React.createElement("img", { src: thumb[0], loading: "lazy", alt: "" }), /* @__PURE__ */ React.createElement(Byline, { n: quote, quote: true }), /* @__PURE__ */ React.createElement(Text, { value: p.texts[1], lines: p.lines[1] }), !thumb && /* @__PURE__ */ React.createElement(Media, { p, q: true, destination }), p.article && /* @__PURE__ */ React.createElement(ArticlePreview, { value: p.article }), p.names.slice(2).map((n, j) => /* @__PURE__ */ React.createElement("div", { key: j, className: "quote nested" }, p.media.find((m) => m[1] === 62) && /* @__PURE__ */ React.createElement("img", { loading: "lazy", src: p.media.find((m) => m[1] === 62)[0], alt: "" }), /* @__PURE__ */ React.createElement(Byline, { n, quote: true }), /* @__PURE__ */ React.createElement(Text, { value: p.texts[j + 2], lines: p.lines[j + 2] })))), p.note && /* @__PURE__ */ React.createElement("div", { className: "note" }, /* @__PURE__ */ React.createElement("b", null, "Readers added context"), /* @__PURE__ */ React.createElement(Text, { value: p.note })), p.source && !p.article && /* @__PURE__ */ React.createElement("div", { className: "muted" }, destination ? /* @__PURE__ */ React.createElement("a", { className: "outbound", href: destination, ...external }, "From ", p.source, " \u2197") : /* @__PURE__ */ React.createElement(React.Fragment, null, "From ", p.source, " \xB7 ", /* @__PURE__ */ React.createElement("a", { className: "outbound", href: p.url, ...external }, "View post on X"))), !quote && !p.article && !p.media.length && !p.texts[0] && /* @__PURE__ */ React.createElement("span", { className: "blue" }, "Open post on X")), /* @__PURE__ */ React.createElement(Sources, { p }), /* @__PURE__ */ React.createElement("div", { className: "actions" }, ["message-circle", "repeat-2", "heart"].map((i, k) => /* @__PURE__ */ React.createElement("span", { key: i, title: ["Replies", "Reposts", "Likes"][k] }, /* @__PURE__ */ React.createElement(Icon, { i, s: 17 }), p.counts[k] || "0")), /* @__PURE__ */ React.createElement("button", { className: marked ? "blue" : "", title: "Bookmark locally", "aria-pressed": marked, onClick: () => bookmark(p.url) }, /* @__PURE__ */ React.createElement(Icon, { i: "bookmark", fill: marked, s: 18 })), /* @__PURE__ */ React.createElement("button", { "aria-label": "Share post", title: "Share post", onClick: () => sharePost(p.url, copy) }, /* @__PURE__ */ React.createElement(Icon, { i: "upload", s: 17 }))))));
+  } }, p.tags.map((t) => /* @__PURE__ */ React.createElement("div", { className: "tag", key: t }, t)), p.reply && /* @__PURE__ */ React.createElement("div", { className: "muted" }, p.reply), /* @__PURE__ */ React.createElement(Text, { value: p.texts[0], lines: p.lines[0] }), p.grok && /* @__PURE__ */ React.createElement("div", { className: "grokcard" }, /* @__PURE__ */ React.createElement("div", null, p.grok)), p.more && !p.grok && /* @__PURE__ */ React.createElement("div", { className: "blue" }, "Read full post on X"), /* @__PURE__ */ React.createElement(Media, { p, destination }), p.article && !quote && /* @__PURE__ */ React.createElement(ArticlePreview, { value: p.article }), p.card && !p.media.length && (destination ? /* @__PURE__ */ React.createElement("a", { className: "cardTarget", href: destination, ...external }, /* @__PURE__ */ React.createElement(Preview, { value: p.card })) : /* @__PURE__ */ React.createElement(Preview, { value: p.card, unresolved: !!p.source })), quote && /* @__PURE__ */ React.createElement("div", { className: "quote" + (thumb ? " thumb" : "") }, thumb && (thumb[0].includes("/media/") ? /* @__PURE__ */ React.createElement(Photo, { src: thumb[0] }) : /* @__PURE__ */ React.createElement("img", { src: thumb[0], loading: "lazy", alt: "" })), /* @__PURE__ */ React.createElement(Byline, { n: quote, quote: true }), /* @__PURE__ */ React.createElement(Text, { value: p.texts[1], lines: p.lines[1] }), !thumb && /* @__PURE__ */ React.createElement(Media, { p, q: true, destination }), p.article && /* @__PURE__ */ React.createElement(ArticlePreview, { value: p.article }), p.names.slice(2).map((n, j) => /* @__PURE__ */ React.createElement("div", { key: j, className: "quote nested" }, nestedImage && (nestedImage.includes("/media/") ? /* @__PURE__ */ React.createElement(Photo, { src: nestedImage }) : /* @__PURE__ */ React.createElement("img", { src: nestedImage, loading: "lazy", alt: "" })), /* @__PURE__ */ React.createElement(Byline, { n, quote: true }), /* @__PURE__ */ React.createElement(Text, { value: p.texts[j + 2], lines: p.lines[j + 2] })))), p.note && /* @__PURE__ */ React.createElement("div", { className: "note" }, /* @__PURE__ */ React.createElement("b", null, "Readers added context"), /* @__PURE__ */ React.createElement(Text, { value: p.note })), p.source && !p.article && /* @__PURE__ */ React.createElement("div", { className: "muted" }, destination ? /* @__PURE__ */ React.createElement("a", { className: "outbound", href: destination, ...external }, "From ", p.source, " \u2197") : /* @__PURE__ */ React.createElement(React.Fragment, null, "From ", p.source, " \xB7 ", /* @__PURE__ */ React.createElement("a", { className: "outbound", href: p.url, ...external }, "View post on X"))), !quote && !p.article && !p.media.length && !p.texts[0] && /* @__PURE__ */ React.createElement("span", { className: "blue" }, "Open post on X")), /* @__PURE__ */ React.createElement(Sources, { p }), /* @__PURE__ */ React.createElement("div", { className: "actions" }, ["message-circle", "repeat-2", "heart"].map((i, k) => /* @__PURE__ */ React.createElement("span", { key: i, title: ["Replies", "Reposts", "Likes"][k] }, /* @__PURE__ */ React.createElement(Icon, { i, s: 17 }), p.counts[k] || "0")), /* @__PURE__ */ React.createElement("button", { className: marked ? "blue" : "", title: "Bookmark locally", "aria-pressed": marked, onClick: () => bookmark(p.url) }, /* @__PURE__ */ React.createElement(Icon, { i: "bookmark", fill: marked, s: 18 })), /* @__PURE__ */ React.createElement("button", { "aria-label": "Share post", title: "Share post", onClick: () => sharePost(p.url, copy) }, /* @__PURE__ */ React.createElement(Icon, { i: "upload", s: 17 }))))));
 }
 const topics = ["All topics", "AI & ML", "Development", "Hardware", "Robotics & space", "Security & cloud", "Apps & products"];
 const fmt = (n) => n.toLocaleString("en-US");
@@ -1091,7 +1248,7 @@ function Deck({ list, filters, render, exitIssue }) {
   }
   useEffect(() => {
     const keydown = (e) => {
-      if (document.querySelector(".contentsPanel,.scrubbing") || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || e.target.closest("input,select,textarea,video,[contenteditable=true],.menu")) return;
+      if (document.querySelector(".contentsPanel,.scrubbing,.photoView[open]") || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || e.target.closest("input,select,textarea,video,[contenteditable=true],.menu")) return;
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         const page = rail.current?.children[i]?.querySelector("article");
         if (!page) return;
@@ -1325,4 +1482,4 @@ function App() {
     reset();
   } }, /* @__PURE__ */ React.createElement("option", { value: "" }, "All types"), /* @__PURE__ */ React.createElement("option", { value: "papers" }, "Papers"), /* @__PURE__ */ React.createElement("option", { value: "summaries" }, "Summaries")), tech && /* @__PURE__ */ React.createElement("select", { className: "compact", "aria-label": "Topic", value: topic, onChange: (e) => pick(e.target.value) }, topics.map((t) => /* @__PURE__ */ React.createElement("option", { key: t }, t))), chooseDate)), cards && list.length > 0 ? /* @__PURE__ */ React.createElement(Deck, { exitIssue: () => showStand(true), key: filterKey(filters), list, filters, render }) : /* @__PURE__ */ React.createElement(React.Fragment, null, list.slice(0, limit).map(render), /* @__PURE__ */ React.createElement("div", { ref: bottom, className: "end" }, !list.length ? view === "Bookmarks" && !saved.length ? "Bookmark a post to save it here." : "No matching posts for this date" : limit >= list.length ? "End of archive" : "Loading\u2026", !list.length && (query || type || !cards && day !== today || topic !== topics[0]) && /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("button", { className: "blue", onClick: clear }, "Clear filters"))))), !cards && /* @__PURE__ */ React.createElement("aside", null, search, /* @__PURE__ */ React.createElement("section", { className: "topics" }, /* @__PURE__ */ React.createElement("h2", null, cards && /* @__PURE__ */ React.createElement("span", { className: "ornament" }, "\u2767"), tech ? cards ? "Contents" : "Topics" : "Archive"), tech ? topics.map((t) => /* @__PURE__ */ React.createElement("button", { key: t, "aria-pressed": topic === t, onClick: () => pick(t) }, t, /* @__PURE__ */ React.createElement("span", null, fmt(t === topics[0] ? base.length : base.filter((p) => p.topics.includes(t)).length)))) : /* @__PURE__ */ React.createElement("p", null, view === "Bookmarks" ? "Bookmarks are saved in this browser." : "All " + fmt(data2.length) + " archived posts, including " + fmt(data2.filter((p) => p.older).length) + " older posts.")), /* @__PURE__ */ React.createElement("footer", null, "Dates shown in your local time", /* @__PURE__ */ React.createElement("br", null), tech ? "Tech updates focuses on releases, research and engineering news. Promotions and testimonials stay in All posts. " : "Post links open on X.")), toast && /* @__PURE__ */ React.createElement("div", { className: "toast" }, toast)));
 }
-ReactDOM.createRoot(document.getElementById("root")).render(/* @__PURE__ */ React.createElement(App, null));
+ReactDOM.createRoot(document.getElementById("root")).render(/* @__PURE__ */ React.createElement(PhotoRoot, null, /* @__PURE__ */ React.createElement(App, null)));
