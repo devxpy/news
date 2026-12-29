@@ -69,76 +69,131 @@ function useToday() {
   return today;
 }
 const dateName = (d) => (/* @__PURE__ */ new Date(d + "T12:00:00")).toLocaleDateString("en-US", { month: "short", day: "numeric", year: d.slice(0, 4) === String((/* @__PURE__ */ new Date()).getFullYear()) ? void 0 : "numeric" });
-const positionKey = "publicTechSaved:reading-v1";
+const positionKey = "publicTechSaved:reading-v2";
 if ("scrollRestoration" in history) history.scrollRestoration = "manual";
-function readPosition() {
+function historyEntries() {
   try {
-    const p = JSON.parse(localStorage.getItem(positionKey));
-    if (p && p.day === localDay() && ["Tech updates", "All posts", "Bookmarks"].includes(p.view) && topics.includes(p.topic) && ["", "papers", "summaries"].includes(p.type) && typeof p.query === "string" && typeof p.url === "string" && Number.isFinite(p.top))
-      return p;
+    const items = JSON.parse(localStorage.getItem(positionKey));
+    if (Array.isArray(items)) return items.filter((p) => p && typeof p.day === "string" && ["Tech updates", "All posts", "Bookmarks"].includes(p.view) && topics.includes(p.topic) && ["", "papers", "summaries"].includes(p.type) && typeof p.query === "string" && typeof p.url === "string" && Number.isFinite(p.top));
   } catch {
   }
-  return {};
+  return [];
 }
-function useReadingPosition(list, filters, position, limit, setLimit) {
-  const restoring = useRef(!!position.url);
-  const key = JSON.stringify(filters);
+const filterKey = ({ day, view, topic, type, query }) => JSON.stringify([day, view, topic, type, query]);
+function readPosition() {
+  const p = historyEntries()[0];
+  if (!p || p.visited !== localDay()) return {};
+  if (p.day !== localDay() && !data.some((r) => localDay(new Date(r.utc)) === p.day && (p.view !== "Tech updates" || !r.older))) return {};
+  return p;
+}
+function useReadingPosition(list, filters, limit, setLimit) {
+  const key = filterKey(filters);
+  const saveNow = useRef(() => {
+  });
+  const current = useRef(null);
+  const pending = useRef(null);
   React.useLayoutEffect(() => {
-    let frame, timeout, alive = true;
     const cards = document.getElementsByTagName("article");
-    const index = restoring.current ? list.findIndex((p) => p.url === position.url) : -1;
-    const store = () => {
-      if (filters.day !== localDay() || restoring.current || !cards.length) return;
-      let start = 0, end = cards.length - 1;
-      while (start < end) {
-        const m = Math.floor((start + end) / 2);
-        if (cards[m].getBoundingClientRect().bottom <= 54) start = m + 1;
-        else end = m;
-      }
-      const top = cards[start].getBoundingClientRect().top;
+    if (current.current !== key) {
+      current.current = key;
+      pending.current = historyEntries().find((p) => filterKey(p) === key) || { atStart: true };
+    }
+    let frame, saveFrame, observer, timer, dirty = false;
+    const target = pending.current;
+    const index = target && !target.atStart ? list.findIndex((p) => p.url === target.url) : -1;
+    if (index >= 0 && limit < Math.min(index + 15, list.length)) {
+      setLimit(Math.min(list.length, index + 15));
+      return;
+    }
+    const stop = () => {
+      pending.current = null;
+      cancelAnimationFrame(frame);
+      observer?.disconnect();
+      clearTimeout(timer);
+    };
+    const remember = (entry) => {
       try {
-        localStorage.setItem(positionKey, JSON.stringify({ ...filters, url: list[start].url, top, atStart: scrollY < 2 }));
+        localStorage.setItem(positionKey, JSON.stringify([entry, ...historyEntries().filter((p) => filterKey(p) !== key).slice(0, 23)]));
       } catch {
       }
     };
-    const changed = () => {
-      clearTimeout(timeout);
-      timeout = setTimeout(store, 150);
+    const store = () => {
+      if (pending.current || !cards.length || !list.length) return;
+      let start = 0, end = cards.length - 1;
+      const edge = document.querySelector("header").getBoundingClientRect().bottom;
+      while (start < end) {
+        const mid = start + end >> 1;
+        if (cards[mid].getBoundingClientRect().bottom <= edge) start = mid + 1;
+        else end = mid;
+      }
+      if (!list[start]) return;
+      const bounds = cards[start].getBoundingClientRect();
+      const entry = { ...filters, visited: localDay(), url: list[start].url, top: bounds.top, atStart: scrollY < 2 };
+      remember(entry);
+      dirty = false;
     };
-    const finish = () => {
-      restoring.current = false;
-      cancelAnimationFrame(frame);
+    saveNow.current = store;
+    const queue = () => {
+      if (pending.current) return;
+      dirty = true;
+      if (!saveFrame) saveFrame = requestAnimationFrame(() => {
+        saveFrame = 0;
+        store();
+      });
     };
-    if (index >= 0 && !position.atStart) {
-      if (limit < index + 12) setLimit(index + 12);
-      let passes = 0;
+    if (index >= 0 && cards[index]) {
+      remember({ ...target, visited: localDay() });
+      const anchor = cards[index];
       const align = () => {
-        if (!alive || !restoring.current || !cards[index]) return;
-        const delta = cards[index].getBoundingClientRect().top - position.top;
+        if (!pending.current) return;
+        const box = anchor.getBoundingClientRect();
+        const delta = box.top - Math.max(target.top, 55 - box.height);
         if (Math.abs(delta) > 0.5) window.scrollBy(0, delta);
-        if (++passes < 8) frame = requestAnimationFrame(align);
-        else finish();
       };
       align();
-    } else finish();
+      const schedule = () => {
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(align);
+      };
+      observer = new ResizeObserver(schedule);
+      observer.observe(document.querySelector("main"));
+      observer.observe(anchor);
+      schedule();
+      timer = setTimeout(() => {
+        align();
+        stop();
+      }, 1800);
+    } else if (target) {
+      window.scrollTo(0, 0);
+      stop();
+      store();
+    }
     const hide = () => {
-      if (document.hidden) store();
+      if (document.hidden && dirty) store();
+    };
+    const leave = () => {
+      if (dirty) store();
     };
     const events = ["wheel", "pointerdown", "touchstart", "keydown"];
-    for (const e of events) window.addEventListener(e, finish, { passive: true });
-    window.addEventListener("scroll", changed, { passive: true });
-    window.addEventListener("pagehide", store);
+    for (const e of events) window.addEventListener(e, stop, { passive: true });
+    window.addEventListener("scroll", queue, { passive: true });
+    window.addEventListener("pagehide", leave);
     document.addEventListener("visibilitychange", hide);
     return () => {
-      alive = false;
-      clearTimeout(timeout);
       cancelAnimationFrame(frame);
-      for (const e of events) window.removeEventListener(e, finish);
-      window.removeEventListener("scroll", changed);
-      window.removeEventListener("pagehide", store);
+      cancelAnimationFrame(saveFrame);
+      clearTimeout(timer);
+      observer?.disconnect();
+      for (const e of events) window.removeEventListener(e, stop);
+      window.removeEventListener("scroll", queue);
+      window.removeEventListener("pagehide", leave);
       document.removeEventListener("visibilitychange", hide);
     };
   }, [key, limit, list]);
+  return () => {
+    saveNow.current();
+    setLimit(35);
+  };
 }
 function timeLabel(d, now) {
   if (d.toDateString() !== now.toDateString()) return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: d.getFullYear() === now.getFullYear() ? void 0 : "numeric" });
@@ -258,7 +313,7 @@ function App() {
     }
   }
   const [position] = state(readPosition);
-  const [type, setType] = state(position.type || ""), [query, setQuery] = state(position.query || ""), [view, setView] = state(position.view || "Tech updates"), [limit, setLimit] = state(35), [topic, setTopic] = state(position.topic || "All topics"), [day, setDay] = state(today), [toast, tell] = state(""), [saved, save] = state(() => {
+  const [type, setType] = state(position.type || ""), [query, setQuery] = state(position.query || ""), [view, setView] = state(position.view || "Tech updates"), [limit, setLimit] = state(35), [topic, setTopic] = state(position.topic || "All topics"), [day, setDay] = state(position.day || today), [toast, tell] = state(""), [saved, save] = state(() => {
     try {
       return JSON.parse(localStorage.getItem("publicTechSaved") || "[]");
     } catch {
@@ -288,10 +343,7 @@ function App() {
     }
     notify(next.includes(u) ? "Bookmarked locally" : "Bookmark removed");
   };
-  const reset = () => {
-    setLimit(35);
-    window.scrollTo(0, 0);
-  };
+  const priorDay = useRef(today);
   const select = (v) => {
     setView(v);
     setType("");
@@ -306,7 +358,8 @@ function App() {
   const tech = view === "Tech updates";
   const dates = React.useMemo(() => [today, ...[...new Set(postDays.filter((d, i) => d < today && (!tech || !data2[i].older)))].sort().reverse()], [today, postDays, tech]);
   useEffect(() => {
-    if (day !== today) {
+    if (priorDay.current !== today) {
+      priorDay.current = today;
       setDay(today);
       reset();
     }
@@ -316,7 +369,7 @@ function App() {
     return data2.filter((p, i) => (tech ? p.tech && !p.older : view === "Bookmarks" ? saved.includes(p.url) : true) && (!type || (type === "papers" ? p.summaries?.some((s) => s.paper) : p.summaries)) && postDays[i] === day && (!q || searchable[i].includes(q)));
   }, [query, view, saved, day, type, data2]);
   const list = React.useMemo(() => topic === "All topics" ? base : base.filter((p) => p.topics.includes(topic)), [base, topic]);
-  useReadingPosition(list, { type, query, view, topic, day }, position, limit, setLimit);
+  const reset = useReadingPosition(list, { type, query, view, topic, day }, limit, setLimit);
   useEffect(() => {
     const observer = new IntersectionObserver((es) => {
       if (es[0].isIntersecting && limit < list.length) setLimit((n) => n + 35);
