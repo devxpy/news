@@ -52,13 +52,89 @@ function Text({ value, lines }) {
   if (!value) return null;
   return /* @__PURE__ */ React.createElement("div", { className: "txt", dir: "auto", style: lines ? { "--lines": Math.ceil(lines / 20) } : void 0 }, /* @__PURE__ */ React.createElement(LinkedText, { value }));
 }
+const clipCache = /* @__PURE__ */ new Map();
+function clipSource(tweet, poster) {
+  const mediaId = poster.match(/_video_thumb\/(\d+)\//)?.[1];
+  for (const entry of [tweet, tweet?.quote, tweet?.quote?.quote]) {
+    const v = entry?.media?.all?.find((m) => mediaId && m.id === mediaId || m.thumbnail_url?.split("?")[0] === poster.split("?")[0]);
+    if (!v) continue;
+    const streams = (v.formats || []).filter((f) => f.container === "mp4" && (!f.codec || f.codec === "h264")).sort((a, b) => b.bitrate - a.bitrate);
+    const urls = [...streams.filter((f) => f.bitrate <= 3e6).map((f) => f.url), v.url, ...streams.map((f) => f.url)];
+    for (const url of urls) {
+      const clean = url?.split("?")[0];
+      if (/^https:\/\/video\.twimg\.com\/[\w./-]+\.mp4$/.test(clean)) return clean;
+    }
+  }
+  throw Error("No matching MP4");
+}
+async function resolveClip(post, poster, signal) {
+  if (clipCache.has(poster)) return clipCache.get(poster);
+  const gif = poster.match(/^https:\/\/pbs\.twimg\.com\/tweet_video_thumb\/([\w-]+)\./);
+  if (gif) return "https://video.twimg.com/tweet_video/" + gif[1] + ".mp4";
+  const id = post.match(/^https:\/\/x\.com\/\w+\/status\/(\d+)$/)?.[1];
+  if (!id) throw Error("No public status");
+  const res = await fetch("https://api.fxtwitter.com/status/" + id, { credentials: "omit", referrerPolicy: "no-referrer", redirect: "error", signal });
+  if (!res.ok) throw Error("Lookup failed");
+  const url = clipSource((await res.json()).tweet, poster);
+  clipCache.set(poster, url);
+  return url;
+}
+function InlineClip({ post, poster, width }) {
+  const [src, setSrc] = state(""), [busy, setBusy] = state(false), [failed, fail] = state(false);
+  const player = useRef(null), slot = useRef(null), request = useRef(null);
+  useEffect(() => () => request.current?.abort(), []);
+  async function start() {
+    if (request.current) return;
+    const controller = request.current = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12e3);
+    setBusy(true);
+    fail(false);
+    try {
+      const url = await resolveClip(post, poster, controller.signal);
+      if (slot.current && !slot.current.closest(".slide:not([aria-current=true])")) setSrc(url);
+    } catch {
+      fail(true);
+    } finally {
+      clearTimeout(timeout);
+      request.current = null;
+      setBusy(false);
+    }
+  }
+  useEffect(() => {
+    const el = player.current;
+    if (!src || !el) return;
+    if (!el.closest(".slide:not([aria-current=true])")) el.play().catch(() => {
+    });
+    return () => el.pause();
+  }, [src]);
+  return /* @__PURE__ */ React.createElement("div", { className: "clip", ref: slot, style: { width: width || "100%" }, onClick: (e) => e.stopPropagation() }, /* @__PURE__ */ React.createElement("img", { loading: "lazy", src: poster, alt: "" }), src ? /* @__PURE__ */ React.createElement(
+    "video",
+    {
+      ref: player,
+      controls: true,
+      playsInline: true,
+      crossOrigin: "anonymous",
+      poster,
+      src,
+      onPlay: (e) => {
+        for (const other of document.querySelectorAll(".clip video")) if (other !== e.currentTarget) other.pause();
+      },
+      onError: () => {
+        clipCache.delete(poster);
+        setSrc("");
+        fail(true);
+      }
+    }
+  ) : failed ? /* @__PURE__ */ React.createElement("div", { className: "clipError" }, "Video unavailable", /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("button", { onClick: start }, "Retry"), " \xB7 ", /* @__PURE__ */ React.createElement("a", { href: post, ...external }, "Open on X \u2197"))) : /* @__PURE__ */ React.createElement("button", { type: "button", className: "play", disabled: busy, "aria-label": busy ? "Loading video" : "Play video", onClick: start }, busy ? "\u2026" : /* @__PURE__ */ React.createElement(Icon, { i: "play", fill: true, s: 25 })));
+}
 function Media({ p, q = false, destination }) {
   const list = p.media.filter((m) => !!m[3] === q && !(m[1] === 62 && p.names.length > 2));
   if (!list.length) return null;
-  let [url, width, height] = list[0], video = p.video && p.media[0] === list[0], multi = list.length > 1;
+  const isClip = (m) => /\/(?:amplify|ext_tw|tweet)_video_thumb\//.test(m[0]) || p.video && m === p.media[0] && !p.media.some((x) => x[0].includes("_video_thumb/"));
+  const [, width, height] = list[0], video = list.some(isClip), multi = list.length > 1;
   const linked = destination && p.card && !video && !multi;
   const Tag = linked ? "a" : "div";
-  return /* @__PURE__ */ React.createElement(Tag, { ...linked ? { href: destination, ...external } : {}, className: "media" + (!multi && height > width ? " portrait" : "") + (multi ? " multi" : "") + (video ? " video" : "") + (p.source && p.card && !destination && !video ? " unresolved" : ""), style: { "--ratio": (width || 516) / (height || 290), width: multi || width > 490 ? "100%" : width + 2, aspectRatio: multi ? "518 / " + Math.min(520, height || 390) : (width || 516) + 2 + " / " + ((height || 290) + 2) } }, list.map(([src, w, h], i) => /* @__PURE__ */ React.createElement("img", { key: i, loading: "lazy", src, style: multi ? { width: w } : void 0, alt: linked || p.card && p.source && !video ? "" : video ? "Play video on X" : "View image on X", onError: (e) => e.currentTarget.classList.add("failed") })), video && /* @__PURE__ */ React.createElement("span", { className: "play" }, /* @__PURE__ */ React.createElement(Icon, { i: "play", fill: true, s: 25 })), p.card && /* @__PURE__ */ React.createElement("span", { className: "caption" }, p.card));
+  return /* @__PURE__ */ React.createElement(Tag, { ...linked ? { href: destination, ...external } : {}, className: "media" + (!multi && height > width ? " portrait" : "") + (multi ? " multi" : "") + (video ? " video" : "") + (p.source && p.card && !destination && !video ? " unresolved" : ""), style: { "--ratio": (width || 516) / (height || 290), width: multi || width > 490 ? "100%" : width + 2, aspectRatio: multi ? "518 / " + Math.min(520, height || 390) : (width || 516) + 2 + " / " + ((height || 290) + 2) } }, list.map(([src, w, h], i) => isClip(list[i]) ? /* @__PURE__ */ React.createElement(InlineClip, { key: src, post: p.url, poster: src, width: multi ? w : void 0 }) : /* @__PURE__ */ React.createElement("img", { key: i, loading: "lazy", src, style: multi ? { width: w } : void 0, alt: linked || p.card && p.source && !video ? "" : "View image on X", onError: (e) => e.currentTarget.classList.add("failed") })), p.card && !video && /* @__PURE__ */ React.createElement("span", { className: "caption" }, p.card));
 }
 function ArticlePreview({ value }) {
   const [kind, title, ...body] = value.split("\n");
@@ -652,6 +728,7 @@ function printThrough({ face, flap }, top) {
   paper.removeAttribute("id");
   paper.removeAttribute("data-id");
   ink.querySelector(".menu")?.remove();
+  for (const video of ink.querySelectorAll("video")) video.remove();
   flap.replaceChildren(ink);
   paper.scrollTop = top;
 }
@@ -854,7 +931,7 @@ function bindTurn(el, index, commit, offset, exitIssue, sound) {
     if (!turn && !drag && begin(dir, 0.86)) release(true);
   }
   function down(e) {
-    if (!e.isPrimary || e.button !== 0 || turn || e.target.closest("button,summary,input,select,.menu,.media.multi")) return;
+    if (!e.isPrimary || e.button !== 0 || turn || e.target.closest("button,summary,input,select,video,.menu,.media.multi")) return;
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, last: e.clientX, time: e.timeStamp, v: 0 };
   }
   function move(e) {
@@ -967,6 +1044,7 @@ function Deck({ list, filters, render, exitIssue }) {
     if (!el.children[i]?.querySelector("article")) return;
     const page = el.children[i].querySelector("article");
     page.scrollTop = offsets.current.get(list[i].url) || 0;
+    for (const video of el.querySelectorAll(".slide:not([aria-current=true]) video")) video.pause();
     const detachSeam = bindSeam(el, page);
     save(i);
     let frame;
@@ -990,7 +1068,7 @@ function Deck({ list, filters, render, exitIssue }) {
   }
   useEffect(() => {
     const keydown = (e) => {
-      if (document.querySelector(".contentsPanel,.scrubbing") || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || e.target.closest("input,select,textarea,[contenteditable=true],.menu")) return;
+      if (document.querySelector(".contentsPanel,.scrubbing") || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || e.target.closest("input,select,textarea,video,[contenteditable=true],.menu")) return;
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         const page = rail.current?.children[i]?.querySelector("article");
         if (!page) return;
