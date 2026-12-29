@@ -87,7 +87,7 @@ main.cardMode{width:630px;height:calc(100dvh - 28px);position:relative;isolation
 .shell:has(.cardMode) input::placeholder{color:#c1ac94}
 .deck{margin:0 5px 0 1px;border-radius:3px 11px 9px 3px;isolation:isolate;background:#c9b590;box-shadow:1px 1px #998261,2px 2px #e3d5b5,3px 3px #998261,4px 4px #f0dfbe,5px 5px #8d704d,6px 6px #ceba93,7px 8px 6px #180805bf,-3px 1px 5px #21060099}
 .deck .slide{padding:0;position:relative;isolation:isolate}
-.leaf{width:100%;height:100%;position:relative;pointer-events:auto}
+.leaf{--reading-font:"Iowan Old Style","IowanOldStyle-Roman",Palatino,"Palatino Linotype",Georgia,serif;width:100%;height:100%;position:relative;pointer-events:auto}
 .leaf article,.turnBack,.pageShade{position:absolute;inset:0}
 .leaf article{clip-path:var(--face,none);color:#2b2018;--gray:#74634e;--line:#c7b999;--blue:#85452b;border:none;border-radius:0;padding:0 30px 26px 40px;scrollbar-color:#aa936b transparent;background:linear-gradient(90deg,#91775680 0,#a68f6944 1.3%,#fffaf133 4%,transparent 8%,transparent 96%,#af8e5419),radial-gradient(ellipse at 74% 24%,#fffae9,#f4ead2 72%,#e2d2b0);box-shadow:inset 1px 0 4px #593c2452}
 .pageShade,.turnBack{pointer-events:none;display:none}
@@ -103,15 +103,15 @@ main.cardMode{width:630px;height:calc(100dvh - 28px);position:relative;isolation
 .leaf .heading{align-self:center}
 .leaf .content,.leaf .actions,.leaf .briefs{grid-column:1/-1}
 .leaf .content{margin-top:13px}
-.leaf .txt{font:18px/1.5 Georgia,serif}
+.leaf .txt{font:20px/1.49 var(--reading-font);font-kerning:normal;font-variant-ligatures:common-ligatures;text-wrap:pretty}
 .leaf .byline b,.leaf .paperTitle{color:#312417}
 .leaf .byline{font-size:14px}
-.leaf .byline>b{font:700 17px Georgia,serif}
+.leaf .byline>b{font:700 18px var(--reading-font)}
 .leaf .quote,.leaf .briefs,.leaf .preview,.leaf .articlePreview,.leaf .grokcard{color:#453522;border-radius:4px;border-color:#c7b999;background:#ac8c4410}
-.leaf .quote .txt{font-size:16px}
+.leaf .quote .txt{font-size:18px}
 .leaf .briefHead strong,.leaf .briefs summary,.leaf .briefHead a{color:#814024}
 .leaf .briefs summary,.leaf .briefs details .brief{border-color:#c7b999}
-.leaf .brief{font:16px/1.45 Georgia,serif}
+.leaf .brief{font:18px/1.48 var(--reading-font)}
 .leaf .media{border-radius:5px}
 .leaf .actions{border-top:1px solid #cbb994;height:auto;padding:12px 0 0;margin-top:20px}
 .leaf .actions>span,.leaf .actions button{color:#735a3e}
@@ -132,7 +132,7 @@ main.cardMode{width:630px;height:calc(100dvh - 28px);position:relative;isolation
 .cardMode+aside .topics button:hover,.cardMode+aside .topics button[aria-pressed=true]{background:#483121;color:#ffe4a9}
 .cardMode+aside .topics span,.cardMode+aside footer,.cardMode+aside .topics p{color:#bfa885}
 @media(max-width:999px){.shell:has(.cardMode){max-width:660px;padding:0}main.cardMode{width:100%;height:100dvh;border-radius:0;padding:1px 8px 0 13px}.cardMode:before{inset:3px 3px 3px 7px}.cardMode label{margin:2px 6px 6px;height:34px}.cardMode .summary{min-height:32px}.steps{padding:10px 7px max(6px,env(safe-area-inset-bottom))}}
-@media(max-width:520px){.leaf article{padding:0 14px 20px 21px}.leaf .txt{font-size:17px}.leaf .quote .txt{font-size:15px}.cardMode header>button{font-size:13px;line-height:14px;padding:0 2px}.cardMode header>button.mode{font-size:12px}.cardMode .summary{padding-inline:4px;font-size:12px}.folio{height:39px;margin-bottom:14px;font-size:12px}.folio .ribbon{height:47px;width:27px}.leaf .byline>b{font-size:15px}.leaf .byline{font-size:13px}}
+@media(max-width:520px){.leaf article{padding:0 14px 20px 21px}.leaf .txt{font-size:19px}.leaf .quote .txt,.leaf .brief{font-size:17px}.cardMode header>button{font-size:13px;line-height:14px;padding:0 2px}.cardMode header>button.mode{font-size:12px}.cardMode .summary{padding-inline:4px;font-size:12px}.folio{height:39px;margin-bottom:14px;font-size:12px}.folio .ribbon{height:47px;width:27px}.leaf .byline>b{font-size:16px}.leaf .byline{font-size:13px}}
 @media(max-width:999px){
  main.cardMode{padding-top:calc(2px + env(safe-area-inset-top,0px));padding-left:calc(13px + env(safe-area-inset-left,0px));padding-right:calc(8px + env(safe-area-inset-right,0px))}
  .cardMode .steps{padding:12px 9px calc(16px + env(safe-area-inset-bottom,0px))}
