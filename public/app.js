@@ -386,6 +386,13 @@ function PageScrubber({ list, current, rail, render, commit, offsets }) {
   const [preview, setPreview] = state(null);
   const n = preview ?? current, active = preview !== null;
   const [flip, setFlip] = state(null);
+  React.useLayoutEffect(() => {
+    if (!flip || active) return;
+    const dismiss = () => setFlip(null);
+    const el = rail.current;
+    el.addEventListener("pointerdown", dismiss, true);
+    return () => el.removeEventListener("pointerdown", dismiss, true);
+  }, [flip, active]);
   const desired = useRef(current);
   function show(index, landing) {
     const from = desired.current ?? current;
@@ -396,11 +403,11 @@ function PageScrubber({ list, current, rail, render, commit, offsets }) {
       setFlip(null);
       return;
     }
-    setFlip((old) => old || (target !== from ? { from, to: target } : null));
+    setFlip((old) => old || (target !== from ? { from } : null));
   }
   const finish = React.useCallback((page) => {
     const to = desired.current;
-    setFlip(to == null || page === to ? null : { from: page, to });
+    setFlip(to == null || page === to ? null : { from: page });
   }, []);
   React.useLayoutEffect(() => {
     if (current !== desired.current) setFlip(null);
@@ -427,45 +434,101 @@ function PageScrubber({ list, current, rail, render, commit, offsets }) {
     /* @__PURE__ */ React.createElement("span", { className: "pageNumber" }, label),
     /* @__PURE__ */ React.createElement("div", { className: "meter" }, /* @__PURE__ */ React.createElement("div", { style: { width: percent * 100 + "%" } })),
     rail.current && ReactDOM.createPortal(
-      flip && (active || desired.current === current) ? /* @__PURE__ */ React.createElement(MemoScrubFlip, { key: flip.from + "-" + flip.to, ...flip, list, render, offsets, finish }) : active && n !== current ? /* @__PURE__ */ React.createElement("div", { className: "pageSample", inert: "", "aria-hidden": "true" }, /* @__PURE__ */ React.createElement("div", { className: "leaf" }, render(list[n]))) : null,
+      flip && flip.from < list.length && (active || desired.current === current) ? /* @__PURE__ */ React.createElement(MemoScrubFlip, { key: flip.from, from: flip.from, desired, list, render, offsets, finish }) : active && n !== current ? /* @__PURE__ */ React.createElement("div", { className: "pageSample", inert: "", "aria-hidden": "true" }, /* @__PURE__ */ React.createElement("div", { className: "leaf" }, render(list[n]))) : null,
       rail.current.parentElement
     )
   );
 }
-function bendSheet({ grip, w, h, mask, face, flap, ridge }, p) {
+function bendSheet({ grip, w, h, mask, face, flap, ridge }, p, fold = 1) {
   const lift = Math.sin(Math.PI * p), k = (0.5 - grip) * 0.76 * lift * w / h;
   const c = (1 - p) * w - k * h / 2, dx = c - w, r = 2 * k / (1 + k * k);
   mask.style.transform = "matrix(1,0," + k + ",1," + dx + ",0)";
   face.style.transform = "matrix(1,0," + -k + ",1," + -dx + ",0)";
-  flap.style.transform = "matrix(-1," + r + "," + k + "," + (1 - r * k) + "," + (w + c) + "," + -r * c + ")";
-  ridge.style.transform = "scaleX(" + Math.min(1, lift * 1.6) + ")";
+  flap.style.transform = "matrix(" + -fold + "," + r + "," + k * fold + "," + (1 - r * k) + "," + (w + c * fold) + "," + -r * c + ")";
+  ridge.style.transform = "scaleX(" + Math.min(1, lift * 1.6) * Math.sqrt(fold) + ")";
   flap.style.opacity = Math.min(1, lift * 10);
 }
-function ScrubFlip({ from, to, render, list, offsets, finish }) {
-  const root = useRef(null);
-  const backwards = to < from;
-  const front = backwards ? to : from, under = backwards ? from : to;
+function advanceStack(stack, target, ms) {
+  const pages = stack.pages;
+  const first = pages[0].n, last = pages[pages.length - 1].n;
+  const gap = Math.max(target - last, first - target, 0);
+  const interval = gap > 10 ? 62 : gap > 3 ? 74 : 94;
+  let changed = false;
+  stack.elapsed += ms;
+  if (gap && stack.elapsed >= interval && pages.length < 8) {
+    stack.stride = Math.max(stack.stride || 1, Math.ceil(gap / 48));
+    const stride = Math.min(gap, stack.stride);
+    if (target > last) pages.push({ n: last + stride, p: 0 });
+    else pages.unshift({ n: first - stride, p: 1 });
+    stack.elapsed = 0;
+    changed = true;
+  }
+  for (let i = 0; i < pages.length - 1; i++) {
+    const page = pages[i];
+    const step = ms / 380;
+    page.p = Math.max(0, Math.min(1, page.p + (target > page.n ? step : -step)));
+  }
+  while (pages.length > 1 && pages[0].p === 1) {
+    pages.shift();
+    changed = true;
+  }
+  while (pages.length > 1 && pages[pages.length - 2].p === 0 && target <= pages[pages.length - 2].n) {
+    pages.pop();
+    changed = true;
+  }
+  return changed;
+}
+function ScrubFlip({ from, desired, render, list, offsets, finish }) {
+  const root = useRef(null), stack = useRef({ pages: [{ n: from, p: 0 }], elapsed: 100 });
+  const [visible, setVisible] = state([from]);
+  const sheets = useRef(/* @__PURE__ */ new Map());
+  function paint() {
+    const fold = stack.current.fold ?? 1;
+    for (const { n, p } of stack.current.pages) {
+      const sheet = sheets.current.get(n);
+      if (sheet) bendSheet(sheet, p * p * (3 - 2 * p), fold);
+    }
+  }
   React.useLayoutEffect(() => {
     const el = root.current;
-    const mask = el.querySelector(".mask");
     const { width: w, height: h } = el.getBoundingClientRect();
-    const sheet = { w, h, grip: 0.89, mask, face: mask.children[0], flap: mask.children[1], ridge: mask.children[2] };
-    el.querySelectorAll("article").forEach((article, i) => {
-      article.scrollTop = offsets.current.get(list[i ? front : under].url) || 0;
+    const next = /* @__PURE__ */ new Map();
+    visible.forEach((n, i) => {
+      const mask = el.children[i];
+      let sheet = sheets.current.get(n);
+      if (!sheet) {
+        sheet = { w, h, grip: 0.86 + 0.04 * (n % 3), mask, face: mask.children[0], flap: mask.children[1], ridge: mask.children[2] };
+        mask.querySelector("article").scrollTop = offsets.current.get(list[n].url) || 0;
+      }
+      next.set(n, sheet);
     });
-    const start = performance.now();
-    let frame;
+    sheets.current = next;
+    paint();
+  }, [visible]);
+  React.useLayoutEffect(() => {
+    let last = performance.now(), frame;
     function tick(now) {
-      const t = Math.min(1, Math.max(0, (now - start) / 420));
-      const p = t * t * (3 - 2 * t);
-      bendSheet(sheet, backwards ? 1 - p : p);
-      if (t < 1) frame = requestAnimationFrame(tick);
-      else finish(to);
+      const target = desired.current;
+      if (target == null) return;
+      const s = stack.current;
+      const ms = Math.max(0, Math.min(50, now - last));
+      const changed = advanceStack(s, target, ms);
+      const depth = s.pages.length - 1;
+      const fold = depth >= 4 ? 0.23 : depth === 3 ? 0.31 : depth === 2 ? 0.5 : 1;
+      s.fold = (s.fold ?? 1) + (fold - (s.fold ?? 1)) * (1 - Math.exp(-ms / 56));
+      last = now;
+      if (s.pages.length === 1 && s.pages[0].n === target) {
+        finish(target);
+        return;
+      }
+      if (changed) setVisible(s.pages.map((page) => page.n));
+      paint();
+      frame = requestAnimationFrame(tick);
     }
-    tick(start);
+    frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [from, to]);
-  return /* @__PURE__ */ React.createElement("div", { ref: root, className: "pageSample turning", inert: "", "aria-hidden": "true" }, /* @__PURE__ */ React.createElement("div", { className: "leaf" }, render(list[under])), /* @__PURE__ */ React.createElement("div", { className: "mask" }, /* @__PURE__ */ React.createElement("div", { className: "leaf" }, render(list[front])), /* @__PURE__ */ React.createElement("div", { className: "reverse" }), /* @__PURE__ */ React.createElement("div", { className: "ridge" })));
+  }, []);
+  return /* @__PURE__ */ React.createElement("div", { ref: root, className: "pageSample turning", inert: "", "aria-hidden": "true" }, visible.map((n) => /* @__PURE__ */ React.createElement("div", { key: n, className: "mask", style: { zIndex: list.length - n } }, /* @__PURE__ */ React.createElement("div", { className: "leaf" }, render(list[n])), /* @__PURE__ */ React.createElement("div", { className: "reverse" }), /* @__PURE__ */ React.createElement("div", { className: "ridge" }))));
 }
 const MemoScrubFlip = React.memo(ScrubFlip);
 function bindTurn(el, index, commit, offset, exitIssue) {
