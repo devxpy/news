@@ -366,7 +366,8 @@ html:has(.movieFrame.expanded),body:has(.movieFrame.expanded){overflow:hidden;ov
 .openingShadow{background:linear-gradient(90deg,#1d0903f2,#230f088c 65%,transparent)}
 .openingLid{transform-style:preserve-3d}
 .openingInside,.openingLid>.cover{-webkit-backface-visibility:hidden;backface-visibility:hidden}
-.openingInside{transform:rotateY(180deg);border-radius:12px 4px 4px 12px;background:linear-gradient(90deg,#fff7dc40,transparent 70%,#77401f55),repeating-linear-gradient(45deg,#ac874321 0 1px,transparent 1px 9px),repeating-linear-gradient(-45deg,#ac874321 0 1px,transparent 1px 9px),#e5d2a6;box-shadow:inset 0 0 0 7px #61291d,inset 0 0 0 9px #c99254,inset 0 0 25px #42160088}
+/* Only the lid hinges at the spine. Flip its reverse in place. */
+.openingInside{transform-origin:center;transform:rotateY(180deg);border-radius:12px 4px 4px 12px;background:linear-gradient(90deg,#fff7dc40,transparent 70%,#77401f55),repeating-linear-gradient(45deg,#ac874321 0 1px,transparent 1px 9px),repeating-linear-gradient(-45deg,#ac874321 0 1px,transparent 1px 9px),#e5d2a6;box-shadow:inset 0 0 0 7px #61291d,inset 0 0 0 9px #c99254,inset 0 0 25px #42160088}
 .openingLid>.cover{height:100%;aspect-ratio:auto;align-items:center;text-align:center;color:#281f16;padding:calc(var(--measure)*.06) 0 calc(var(--measure)*.07);transition:none}
 .openingLid>.cover>*{width:calc(var(--measure)*.88)}
 .openingLid>.cover strong{font-size:calc(var(--measure)*.143)}
