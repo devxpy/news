@@ -112,11 +112,10 @@ function InlineClip({ post, poster, width }) {
     if (!el.closest(".slide:not([aria-current=true])")) el.play().catch(() => setBusy(false));
     return () => el.pause();
   }, [src]);
-  return /* @__PURE__ */ React.createElement("div", { className: "clip", ref: slot, style: { width: width || "100%" }, onClick: (e) => e.stopPropagation() }, /* @__PURE__ */ React.createElement("img", { loading: "lazy", src: poster, alt: "" }), src ? /* @__PURE__ */ React.createElement(
+  return /* @__PURE__ */ React.createElement("div", { className: "clip", ref: slot, style: { width: width || "100%" }, onClick: (e) => e.stopPropagation() }, /* @__PURE__ */ React.createElement("img", { loading: "lazy", src: poster, alt: "" }), src ? /* @__PURE__ */ React.createElement(MovieFrame, { player }, /* @__PURE__ */ React.createElement(
     "video",
     {
       ref: player,
-      controls: true,
       playsInline: true,
       crossOrigin: "anonymous",
       poster,
@@ -137,7 +136,126 @@ function InlineClip({ post, poster, width }) {
         fail(true);
       }
     }
-  ) : failed ? /* @__PURE__ */ React.createElement("div", { className: "clipError" }, "Video unavailable", /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("button", { onClick: start }, "Retry"), " \xB7 ", /* @__PURE__ */ React.createElement("a", { href: post, ...external }, "Open on X \u2197"))) : !busy && /* @__PURE__ */ React.createElement("button", { type: "button", className: "play", "aria-label": "Play video", onClick: start }, /* @__PURE__ */ React.createElement(Icon, { i: "play", fill: true, s: 25 })), busy && /* @__PURE__ */ React.createElement("span", { className: "clipLoader", role: "status", "aria-label": "Loading video" }, /* @__PURE__ */ React.createElement("svg", { viewBox: "0 0 32 32", "aria-hidden": "true", fill: "none", stroke: "currentColor", strokeWidth: "2.8" }, /* @__PURE__ */ React.createElement("circle", { cx: "16", cy: "16", r: "12", opacity: ".23" }), /* @__PURE__ */ React.createElement("circle", { cx: "16", cy: "16", r: "12", strokeLinecap: "round", strokeDasharray: "25 51" }))));
+  ), busy && /* @__PURE__ */ React.createElement(ClipLoading, null)) : failed ? /* @__PURE__ */ React.createElement("div", { className: "clipError" }, "Video unavailable", /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("button", { onClick: start }, "Retry"), " \xB7 ", /* @__PURE__ */ React.createElement("a", { href: post, ...external }, "Open on X \u2197"))) : !busy && /* @__PURE__ */ React.createElement("button", { type: "button", className: "play", "aria-label": "Play video", onClick: start }, /* @__PURE__ */ React.createElement(Icon, { i: "play", fill: true, s: 25 })), !src && busy && /* @__PURE__ */ React.createElement(ClipLoading, null));
+}
+function ClipLoading() {
+  return /* @__PURE__ */ React.createElement("span", { className: "clipLoader", role: "status", "aria-label": "Loading video" }, /* @__PURE__ */ React.createElement("svg", { viewBox: "0 0 32 32", "aria-hidden": "true", fill: "none", stroke: "currentColor", strokeWidth: "2.8" }, /* @__PURE__ */ React.createElement("circle", { cx: "16", cy: "16", r: "12", opacity: ".23" }), /* @__PURE__ */ React.createElement("circle", { cx: "16", cy: "16", r: "12", strokeLinecap: "round", strokeDasharray: "25 51" })));
+}
+function MovieIcon({ path }) {
+  return /* @__PURE__ */ React.createElement("svg", { "aria-hidden": "true", viewBox: "0 0 24 24", width: "21", height: "21", stroke: "currentColor", fill: "none", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.9" }, /* @__PURE__ */ React.createElement("path", { d: path }));
+}
+function movieClock(t) {
+  return Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0");
+}
+function WideControls({ player, expanded, expand, flip, reveal }) {
+  const [playing, play] = state(false), [muted, mute] = state(false), [duration, length] = state(0);
+  const seek = useRef(null), clock = useRef(null);
+  useEffect(() => {
+    const el = player.current;
+    function update() {
+      const d = Number.isFinite(el.duration) ? el.duration : 0;
+      length(d);
+      play(!el.paused);
+      mute(el.muted);
+      seek.current.max = d;
+      seek.current.value = el.currentTime;
+      clock.current.textContent = movieClock(el.currentTime) + " / " + movieClock(d);
+    }
+    const events = ["durationchange", "timeupdate", "play", "pause", "volumechange", "ended"];
+    events.forEach((e) => el.addEventListener(e, update));
+    update();
+    return () => events.forEach((e) => el.removeEventListener(e, update));
+  }, [player]);
+  return /* @__PURE__ */ React.createElement("div", { className: "wideBar", onPointerDown: reveal, onPointerUp: reveal }, /* @__PURE__ */ React.createElement("button", { "aria-label": playing ? "Pause" : "Play", onClick: () => {
+    const v = player.current;
+    if (v.paused) v.play().catch(() => {
+    });
+    else v.pause();
+  } }, /* @__PURE__ */ React.createElement(MovieIcon, { path: playing ? "M8 5v14M16 5v14" : "M6 4v16l14-8z" })), /* @__PURE__ */ React.createElement("span", { ref: clock }), /* @__PURE__ */ React.createElement(
+    "input",
+    {
+      ref: seek,
+      type: "range",
+      min: "0",
+      step: "any",
+      "aria-label": "Seek video",
+      disabled: !duration,
+      onInput: (e) => {
+        reveal();
+        player.current.currentTime = Number(e.target.value);
+      }
+    }
+  ), /* @__PURE__ */ React.createElement("button", { "aria-label": muted ? "Unmute video" : "Mute video", onClick: () => player.current.muted = !player.current.muted }, /* @__PURE__ */ React.createElement(MovieIcon, { path: "M3 9h4l5-4v14l-5-4H3z " + (muted ? "m13 .5 5 5m0-5-5 5" : "M16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14") })), expanded && /* @__PURE__ */ React.createElement("button", { className: "flipWide", "aria-label": "Flip landscape direction", onClick: flip }, /* @__PURE__ */ React.createElement(MovieIcon, { path: "M3 10a9 9 0 0 1 16-4l2 3m0-6v6h-6M21 14a9 9 0 0 1-16 4l-2-3m0 6v-6h6" })), /* @__PURE__ */ React.createElement("button", { "aria-label": expanded ? "Exit fullscreen" : "Landscape fullscreen", onClick: expand }, /* @__PURE__ */ React.createElement(MovieIcon, { path: expanded ? "M4 9h5V4m6 0v5h5m0 6h-5v5m-6 0v-5H4" : "M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5" })));
+}
+function MovieFrame({ player, children }) {
+  const shell = useRef(null), timer = useRef(null);
+  const [wide, setWide] = state(false), [full, setFull] = state(false), [reverse, turn] = state(false), [hidden, hide] = state(false);
+  const custom = wide || full;
+  function reveal() {
+    hide(false);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      if (player.current && !player.current.paused) hide(true);
+    }, 3300);
+  }
+  React.useLayoutEffect(() => {
+    const v = player.current, box = shell.current;
+    const phone = matchMedia("(max-width: 600px), (max-height: 600px) and (max-width: 1100px), (pointer:coarse)");
+    const measure = () => setWide(phone.matches && v.videoWidth > v.videoHeight);
+    box.show();
+    measure();
+    phone.addEventListener("change", measure);
+    v.addEventListener("loadedmetadata", measure);
+    v.addEventListener("playing", reveal);
+    v.addEventListener("pause", reveal);
+    return () => {
+      clearTimeout(timer.current);
+      phone.removeEventListener("change", measure);
+      v.removeEventListener("loadedmetadata", measure);
+      v.removeEventListener("playing", reveal);
+      v.removeEventListener("pause", reveal);
+      box.close();
+    };
+  }, []);
+  React.useLayoutEffect(() => {
+    player.current.controls = !custom;
+  }, [custom]);
+  function expand() {
+    const box = shell.current;
+    box.close();
+    if (full) box.show();
+    else box.showModal();
+    setFull(!full);
+    turn(false);
+    reveal();
+  }
+  return /* @__PURE__ */ React.createElement(
+    "dialog",
+    {
+      ref: shell,
+      "aria-label": "Video player",
+      className: "movieFrame" + (full ? " expanded" : "") + (reverse ? " flipped" : "") + (hidden ? " quiet" : ""),
+      onKeyDown: (e) => {
+        if (full || custom) {
+          reveal();
+          e.stopPropagation();
+        }
+      },
+      onCancel: (e) => {
+        e.preventDefault();
+        if (full) expand();
+      },
+      onPointerMove: (e) => {
+        if (e.pointerType === "mouse" && custom && hidden) reveal();
+      }
+    },
+    /* @__PURE__ */ React.createElement("div", { className: "movieScreen", onClick: (e) => {
+      if (custom && e.target === player.current) {
+        if (hidden) reveal();
+        else if (!player.current.paused) hide(true);
+      }
+    } }, children, custom && /* @__PURE__ */ React.createElement(WideControls, { player, expanded: full, expand, flip: () => turn((r) => !r), reveal }))
+  );
 }
 const Gallery = React.createContext(null);
 function PhotoRoot({ children }) {
@@ -530,7 +648,7 @@ function bindPull(node, show, refresh) {
   };
   function start(e) {
     cancel();
-    if (e.target.closest("article")?.scrollTop > 0 || window.scrollY > 0 || e.touches.length !== 1 || e.target.closest("input,select,button,summary,video,textarea,.scrub,.seam") || window.getSelection()?.toString()) return;
+    if (e.target.closest("article")?.scrollTop > 0 || window.scrollY > 0 || e.touches.length !== 1 || e.target.closest("input,select,button,summary,video,textarea,.scrub,.seam,.movieFrame") || window.getSelection()?.toString()) return;
     origin = e.touches[0];
   }
   function move(e) {
@@ -908,7 +1026,7 @@ function printThrough({ face, flap }, top) {
   paper.removeAttribute("id");
   paper.removeAttribute("data-id");
   ink.querySelector(".menu")?.remove();
-  for (const video of ink.querySelectorAll("video")) video.remove();
+  for (const video of ink.querySelectorAll(".movieFrame")) video.remove();
   flap.replaceChildren(ink);
   paper.scrollTop = top;
 }
@@ -1111,7 +1229,7 @@ function bindTurn(el, index, commit, offset, exitIssue, sound) {
     if (!turn && !drag && begin(dir, 0.86)) release(true);
   }
   function down(e) {
-    if (!e.isPrimary || e.button !== 0 || turn || e.target.closest("button,summary,input,select,video,.menu,.media.multi")) return;
+    if (!e.isPrimary || e.button !== 0 || turn || e.target.closest("button,summary,input,select,video,.movieFrame,.menu,.media.multi")) return;
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, last: e.clientX, time: e.timeStamp, v: 0 };
   }
   function move(e) {
@@ -1167,7 +1285,7 @@ function bindTurn(el, index, commit, offset, exitIssue, sound) {
     if (drag || turn) e.preventDefault();
   };
   const wheel = (e) => {
-    if (Math.abs(e.deltaX) < Math.max(6, Math.abs(e.deltaY) * 1.35) || e.target.closest(".multi")) return;
+    if (Math.abs(e.deltaX) < Math.max(6, Math.abs(e.deltaY) * 1.35) || e.target.closest(".multi,.movieFrame")) return;
     if (e.cancelable) e.preventDefault();
     if (e.timeStamp - lastWheel > 185) go(Math.sign(e.deltaX));
     lastWheel = e.timeStamp;
