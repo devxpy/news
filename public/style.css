@@ -362,6 +362,10 @@ html:has(.movieFrame.expanded),body:has(.movieFrame.expanded){overflow:hidden;ov
 .issueOpening{position:fixed;inset:0;z-index:999;overflow:hidden;touch-action:none;overscroll-behavior:none;user-select:none}
 .openingShelf{position:absolute;left:0;width:100%;min-height:100%;color:#f2dfb9;background:radial-gradient(ellipse at 50% 20%,#52372a80,transparent 76%),#201610}
 .openingFrame{position:absolute;perspective-origin:42% 46%;pointer-events:none}
+/* On desktop the book's left edge acts like the phone's viewport edge. */
+@media (min-width:661px) and (pointer:fine), (min-width:1000px){
+ .openingFrame{clip-path:inset(-100% -100% -100% 0)}
+}
 .openingLid,.openingShadow,.openingInside,.openingLid>.cover{position:absolute;inset:0;transform-origin:left center;border-radius:5px 12px 12px 5px}
 .openingShadow{background:linear-gradient(90deg,#1d0903f2,#230f088c 65%,transparent)}
 .openingLid{transform-style:preserve-3d}
