@@ -86,13 +86,19 @@ function readPosition() {
   if (p.day !== localDay() && !data.some((r) => localDay(new Date(r.utc)) === p.day && (p.view !== "Tech updates" || !r.older))) return {};
   return p;
 }
-function useReadingPosition(list, filters, limit, setLimit) {
+function useReadingPosition(list, filters, limit, setLimit, cardsMode) {
   const key = filterKey(filters);
   const saveNow = useRef(() => {
   });
   const current = useRef(null);
   const pending = useRef(null);
   React.useLayoutEffect(() => {
+    if (cardsMode) {
+      current.current = null;
+      saveNow.current = () => {
+      };
+      return;
+    }
     const cards = document.getElementsByTagName("article");
     if (current.current !== key) {
       current.current = key;
@@ -189,7 +195,7 @@ function useReadingPosition(list, filters, limit, setLimit) {
       window.removeEventListener("pagehide", leave);
       document.removeEventListener("visibilitychange", hide);
     };
-  }, [key, limit, list]);
+  }, [key, limit, list, cardsMode]);
   return () => {
     saveNow.current();
     setLimit(35);
@@ -225,7 +231,7 @@ function bindPull(node, show, refresh) {
   };
   function start(e) {
     cancel();
-    if (window.scrollY > 0 || e.touches.length !== 1 || e.target.closest("input,select,button,summary,video,textarea") || window.getSelection()?.toString()) return;
+    if (e.target.closest("article")?.scrollTop > 0 || window.scrollY > 0 || e.touches.length !== 1 || e.target.closest("input,select,button,summary,video,textarea") || window.getSelection()?.toString()) return;
     origin = e.touches[0];
   }
   function move(e) {
@@ -291,125 +297,105 @@ function PullRefresh({ onRefresh }) {
   return /* @__PURE__ */ React.createElement("div", { ref: marker, className: "pull", role: "status", style: { height: busy ? 48 : distance * 0.52, transition: distance ? "none" : void 0 } }, (distance > 0 || busy) && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("span", { "aria-hidden": "true", className: busy ? "spinning" : "", style: { transform: ready ? "rotate(180deg)" : "none" } }, busy ? "\u21BB" : "\u2193"), busy ? "Refreshing\u2026" : ready ? "Release to refresh" : "Pull to refresh"));
 }
 const initialData = data;
-function snapDestination(boxes, edge, height, dir) {
-  const i = boxes.findIndex((r2) => r2.bottom > edge + 2);
-  if (i < 0) return 0;
-  const r = boxes[i], room = height - edge, step = Math.max(1, room * 0.84);
-  if (dir > 0) {
-    if (r.bottom > height + 2) return Math.min(step, r.bottom - height);
-    return i + 1 < boxes.length ? r.bottom - edge : 0;
-  }
-  if (r.top < edge - 2) return Math.max(-step, r.top - edge);
-  if (i === 0) return -scrollY;
-  return Math.max(boxes[i - 1].top - edge, -room);
-}
-function bindSnap(main) {
-  let last = -Infinity, sum = 0, locked = false, drag = null;
-  const ignore = (e) => e.target.closest?.("input,textarea,select,[contenteditable=true],video,.menu") || e.ctrlKey || e.metaKey || e.altKey;
-  const moveTo = (y) => window.scrollTo({ top: Math.max(0, y), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
-  function destination(dir) {
-    const cards = main.getElementsByTagName("article");
-    if (!cards.length) return scrollY;
-    const edge = main.querySelector("header").getBoundingClientRect().bottom;
-    let lo = 0, hi = cards.length - 1;
-    while (lo < hi) {
-      const m = lo + hi >> 1;
-      if (cards[m].getBoundingClientRect().bottom <= edge + 2) lo = m + 1;
-      else hi = m;
-    }
-    const boxes = [];
-    for (let i = Math.max(0, lo - 1); i <= Math.min(lo + 1, cards.length - 1); i++) boxes.push(cards[i].getBoundingClientRect());
-    return scrollY + snapDestination(boxes, edge, innerHeight, dir);
-  }
-  function wheel(e) {
-    if (ignore(e) || e.shiftKey || !e.cancelable || Math.abs(e.deltaX) >= Math.abs(e.deltaY) || !main.querySelector("article")) return;
-    e.preventDefault();
-    const now = performance.now();
-    const delta = e.deltaY * (e.deltaMode ? 36 : 1);
-    if (now - last > 155 || Math.sign(delta) !== Math.sign(sum) && Math.abs(delta) > 5) {
-      locked = false;
-      sum = 0;
-    }
-    last = now;
-    if (locked) return;
-    sum += delta;
-    if (Math.abs(sum) >= 18) {
-      locked = true;
-      moveTo(destination(Math.sign(sum)));
-    }
-  }
-  function key(e) {
-    if (ignore(e) || e.shiftKey || e.defaultPrevented || !["j", "k", "ArrowDown", "ArrowUp"].includes(e.key)) return;
-    e.preventDefault();
-    if (!e.repeat) moveTo(destination(e.key === "j" || e.key === "ArrowDown" ? 1 : -1));
-  }
-  function start(e) {
-    drag = null;
-    if (ignore(e) || e.touches.length !== 1 || window.getSelection()?.toString()) return;
-    const t = e.touches[0];
-    drag = { x: t.clientX, y: t.clientY, origin: scrollY, time: performance.now() };
-  }
-  function move(e) {
-    if (!drag) return;
-    if (!e.cancelable || e.touches.length !== 1) {
-      drag = null;
-      return;
-    }
-    const t = e.touches[0], dy = drag.y - t.clientY;
-    if (!drag.dir) {
-      if (Math.abs(t.clientX - drag.x) > Math.abs(dy) || dy < 0 && drag.origin <= 0) {
-        drag = null;
-        return;
-      }
-      if (!dy) return;
-      drag.dir = Math.sign(dy);
-      drag.target = destination(drag.dir);
-    }
-    e.preventDefault();
-    drag.travel = Math.max(0, dy * drag.dir);
-    window.scrollTo(0, drag.origin + drag.dir * Math.min(drag.travel, Math.abs(drag.target - drag.origin)));
-  }
-  function end(e) {
-    if (drag?.dir) {
-      const enough = drag.travel >= (performance.now() - drag.time < 300 ? 22 : 55);
-      moveTo(e.type === "touchend" && enough ? drag.target : drag.origin);
-    }
-    drag = null;
-  }
-  const handlers = { touchstart: start, touchmove: move, touchend: end, touchcancel: end };
-  for (const [name, fn] of Object.entries(handlers)) main.addEventListener(name, fn, { passive: name !== "touchmove" });
-  window.addEventListener("wheel", wheel, { passive: false });
-  window.addEventListener("keydown", key);
-  return () => {
-    for (const [name, fn] of Object.entries(handlers)) main.removeEventListener(name, fn);
-    window.removeEventListener("wheel", wheel);
-    window.removeEventListener("keydown", key);
-  };
-}
-function SnapSwitch() {
-  const [on, toggle] = state(() => {
+function Deck({ list, filters, render }) {
+  const rail = useRef(null), offsets = useRef(/* @__PURE__ */ new Map());
+  const [active, setActive] = state(0);
+  const key = filterKey(filters);
+  const i = Math.min(active, list.length - 1);
+  function save(index) {
+    const page = rail.current?.children[index]?.firstElementChild, post = list[index];
+    if (!page || !post) return;
+    offsets.current.set(post.url, page.scrollTop);
+    const entry = { ...filters, url: post.url, visited: localDay(), top: 54 - page.scrollTop, atStart: index === 0 && page.scrollTop === 0 };
     try {
-      return localStorage.getItem("postSnap") !== "off";
+      localStorage.setItem(positionKey, JSON.stringify([entry, ...historyEntries().filter((p) => filterKey(p) !== key).slice(0, 23)]));
+    } catch {
+    }
+  }
+  React.useLayoutEffect(() => {
+    const last = historyEntries().find((p) => filterKey(p) === key);
+    const index = Math.max(0, list.findIndex((p) => p.url === last?.url));
+    if (last) offsets.current.set(last.url, Math.max(0, 54 - last.top));
+    setActive(index);
+    window.scrollTo(0, 0);
+    const el = rail.current;
+    el.scrollLeft = el.children[index].offsetLeft;
+    const resize = new ResizeObserver(() => {
+      const page = el.querySelector('[aria-current="true"]');
+      if (page) el.scrollLeft = page.offsetLeft;
+    });
+    resize.observe(el);
+    return () => resize.disconnect();
+  }, [list]);
+  React.useLayoutEffect(() => {
+    const el = rail.current;
+    const index = Math.round(el.scrollLeft / el.clientWidth);
+    if (i !== index) return;
+    const page = el.children[i].firstElementChild;
+    page.scrollTop = offsets.current.get(list[i].url) || 0;
+    save(i);
+    let frame;
+    const store = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => save(i));
+    };
+    page.addEventListener("scroll", store);
+    const leave = () => save(i);
+    window.addEventListener("pagehide", leave);
+    return () => {
+      cancelAnimationFrame(frame);
+      page.removeEventListener("scroll", store);
+      window.removeEventListener("pagehide", leave);
+    };
+  }, [i, list]);
+  function go(delta) {
+    const el = rail.current;
+    const target = el.children[i + delta];
+    if (target) el.scrollTo({ left: target.offsetLeft, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+  }
+  useEffect(() => {
+    const keydown = (e) => {
+      if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || e.target.closest("input,select,textarea,[contenteditable=true],.menu")) return;
+      if (["ArrowLeft", "ArrowRight", "j", "k"].includes(e.key)) {
+        e.preventDefault();
+        go(["ArrowRight", "j"].includes(e.key) ? 1 : -1);
+      }
+    };
+    window.addEventListener("keydown", keydown);
+    return () => window.removeEventListener("keydown", keydown);
+  }, [i, list]);
+  return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "deck", ref: rail, "aria-label": "Post cards", onScroll: (e) => {
+    const el = e.currentTarget;
+    setActive(Math.max(0, Math.min(list.length - 1, Math.round(el.scrollLeft / el.clientWidth))));
+  } }, list.map((p, n) => /* @__PURE__ */ React.createElement(
+    "div",
+    {
+      className: "slide",
+      key: p.url,
+      "aria-current": i === n ? "true" : void 0,
+      tabIndex: i === n ? 0 : -1,
+      ref: (node) => {
+        if (node) node.inert = n !== i;
+      }
+    },
+    Math.abs(n - i) <= 2 && render(p)
+  ))), /* @__PURE__ */ React.createElement("div", { role: "navigation", className: "steps", "aria-label": "Post navigation" }, /* @__PURE__ */ React.createElement("button", { disabled: !i, "aria-label": "Previous post", onClick: () => go(-1) }, "\u2190"), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("span", { "aria-live": "polite" }, fmt(i + 1), " of ", fmt(list.length)), /* @__PURE__ */ React.createElement("div", { className: "meter" }, /* @__PURE__ */ React.createElement("div", { style: { width: (i + 1) * 100 / list.length + "%" } }))), /* @__PURE__ */ React.createElement("button", { disabled: i === list.length - 1, "aria-label": "Next post", onClick: () => go(1) }, "\u2192")));
+}
+function App() {
+  const [cards, mode] = state(() => {
+    try {
+      return localStorage.getItem("readingMode") !== "feed";
     } catch {
       return true;
     }
   });
-  const button = useRef(null);
-  React.useLayoutEffect(() => {
-    const main = button.current.closest("main");
-    main.classList.toggle("snapping", on);
-    if (on) return bindSnap(main);
-  }, [on]);
-  const change = () => {
-    toggle(!on);
+  const switchMode = () => {
+    mode(!cards);
     try {
-      localStorage.setItem("postSnap", on ? "off" : "on");
+      localStorage.setItem("readingMode", cards ? "feed" : "cards");
     } catch {
     }
   };
-  return /* @__PURE__ */ React.createElement("button", { ref: button, className: "snapSwitch", "aria-pressed": on, title: on ? "Switch to free scrolling" : "Snap to posts (J / K)", onClick: change }, "Snap", /* @__PURE__ */ React.createElement("span", { "aria-hidden": "true" }));
-}
-function App() {
   const [data2, setData] = state(initialData);
   const searchable = React.useMemo(() => searchIndex(data2), [data2]);
   const today = useToday();
@@ -487,14 +473,17 @@ function App() {
     return data2.filter((p, i) => (tech ? p.tech && !p.older : view === "Bookmarks" ? saved.includes(p.url) : true) && (!type || (type === "papers" ? p.summaries?.some((s) => s.paper) : p.summaries)) && postDays[i] === day && (!q || searchable[i].includes(q)));
   }, [query, view, saved, day, type, data2]);
   const list = React.useMemo(() => topic === "All topics" ? base : base.filter((p) => p.topics.includes(topic)), [base, topic]);
-  const reset = useReadingPosition(list, { type, query, view, topic, day }, limit, setLimit);
+  const filters = { type, query, view, topic, day };
+  const reset = useReadingPosition(list, filters, limit, setLimit, cards);
+  const render = (p) => /* @__PURE__ */ React.createElement(Card, { key: p.url, p, copy, bookmark, marked: saved.includes(p.url) });
   useEffect(() => {
+    if (cards) return;
     const observer = new IntersectionObserver((es) => {
       if (es[0].isIntersecting && limit < list.length) setLimit((n) => n + 35);
     }, { rootMargin: "1400px" });
     observer.observe(bottom.current);
     return () => observer.disconnect();
-  }, [list.length, limit]);
+  }, [list.length, limit, cards]);
   const pick = (t) => {
     setTopic(t);
     reset();
@@ -507,9 +496,9 @@ function App() {
     setDay(e.target.value);
     reset();
   } }, dates.map((d) => /* @__PURE__ */ React.createElement("option", { value: d, key: d }, d === today ? "Today" : dateName(d))));
-  return /* @__PURE__ */ React.createElement("div", { className: "shell" }, /* @__PURE__ */ React.createElement("main", null, /* @__PURE__ */ React.createElement("header", null, ["Tech updates", "All posts", "Bookmarks"].map((t) => /* @__PURE__ */ React.createElement("button", { key: t, "aria-pressed": view === t, className: view === t ? "active" : "", onClick: () => select(t) }, t)), /* @__PURE__ */ React.createElement(SnapSwitch, null)), /* @__PURE__ */ React.createElement(PullRefresh, { onRefresh: refresh }), /* @__PURE__ */ React.createElement("div", { className: "compact" }, search), /* @__PURE__ */ React.createElement("div", { className: "summary" }, /* @__PURE__ */ React.createElement("span", { "aria-live": "polite" }, fmt(list.length), " ", list.length === 1 ? "post" : "posts"), /* @__PURE__ */ React.createElement("select", { "aria-label": "Content", value: type, onChange: (e) => {
+  return /* @__PURE__ */ React.createElement("div", { className: "shell" }, /* @__PURE__ */ React.createElement("main", { className: cards ? "cardMode" : "" }, /* @__PURE__ */ React.createElement("header", null, ["Tech updates", "All posts", "Bookmarks"].map((t) => /* @__PURE__ */ React.createElement("button", { key: t, "aria-pressed": view === t, className: view === t ? "active" : "", onClick: () => select(t) }, t)), /* @__PURE__ */ React.createElement("button", { className: "mode", onClick: switchMode, title: cards ? "Switch to vertical feed" : "Switch to horizontal cards" }, /* @__PURE__ */ React.createElement("svg", { viewBox: "0 0 20 20", fill: "none", stroke: "currentColor", strokeWidth: "1.6", "aria-hidden": "true" }, cards ? /* @__PURE__ */ React.createElement("path", { d: "M2 4h16M2 10h16M2 16h16" }) : /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("rect", { x: "2", y: "3", width: "11", height: "14", rx: "2" }), /* @__PURE__ */ React.createElement("path", { d: "M16 4h2v12h-2" }))), cards ? "Feed" : "Cards")), /* @__PURE__ */ React.createElement(PullRefresh, { onRefresh: refresh }), /* @__PURE__ */ React.createElement("div", { className: "compact" }, search), /* @__PURE__ */ React.createElement("div", { className: "summary" }, /* @__PURE__ */ React.createElement("span", { "aria-live": "polite" }, fmt(list.length), " ", list.length === 1 ? "post" : "posts"), /* @__PURE__ */ React.createElement("select", { "aria-label": "Content", value: type, onChange: (e) => {
     setType(e.target.value);
     reset();
-  } }, /* @__PURE__ */ React.createElement("option", { value: "" }, "All types"), /* @__PURE__ */ React.createElement("option", { value: "papers" }, "Papers"), /* @__PURE__ */ React.createElement("option", { value: "summaries" }, "Summaries")), tech && /* @__PURE__ */ React.createElement("select", { className: "compact", "aria-label": "Topic", value: topic, onChange: (e) => pick(e.target.value) }, topics.map((t) => /* @__PURE__ */ React.createElement("option", { key: t }, t))), chooseDate), list.slice(0, limit).map((p) => /* @__PURE__ */ React.createElement(Card, { key: p.url, p, copy, bookmark, marked: saved.includes(p.url) })), /* @__PURE__ */ React.createElement("div", { ref: bottom, className: "end" }, !list.length ? view === "Bookmarks" && !saved.length ? "Bookmark a post to save it here." : "No matching posts for this date" : limit >= list.length ? "End of archive" : "Loading\u2026", !list.length && (query || type || day !== today || topic !== topics[0]) && /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("button", { className: "blue", onClick: clear }, "Clear filters")))), /* @__PURE__ */ React.createElement("aside", null, search, /* @__PURE__ */ React.createElement("section", { className: "topics" }, /* @__PURE__ */ React.createElement("h2", null, tech ? "Topics" : "Archive"), tech ? topics.map((t) => /* @__PURE__ */ React.createElement("button", { key: t, "aria-pressed": topic === t, onClick: () => pick(t) }, t, /* @__PURE__ */ React.createElement("span", null, fmt(t === topics[0] ? base.length : base.filter((p) => p.topics.includes(t)).length)))) : /* @__PURE__ */ React.createElement("p", null, view === "Bookmarks" ? "Bookmarks are saved in this browser." : "All " + fmt(data2.length) + " archived posts, including " + fmt(data2.filter((p) => p.older).length) + " older posts.")), /* @__PURE__ */ React.createElement("footer", null, "Dates shown in your local time", /* @__PURE__ */ React.createElement("br", null), tech ? "Tech updates focuses on releases, research and engineering news. Promotions and testimonials stay in All posts. " : "Post links open on X.")), toast && /* @__PURE__ */ React.createElement("div", { className: "toast" }, toast));
+  } }, /* @__PURE__ */ React.createElement("option", { value: "" }, "All types"), /* @__PURE__ */ React.createElement("option", { value: "papers" }, "Papers"), /* @__PURE__ */ React.createElement("option", { value: "summaries" }, "Summaries")), tech && /* @__PURE__ */ React.createElement("select", { className: "compact", "aria-label": "Topic", value: topic, onChange: (e) => pick(e.target.value) }, topics.map((t) => /* @__PURE__ */ React.createElement("option", { key: t }, t))), chooseDate), cards && list.length > 0 ? /* @__PURE__ */ React.createElement(Deck, { key: filterKey(filters), list, filters, render }) : /* @__PURE__ */ React.createElement(React.Fragment, null, list.slice(0, limit).map(render), /* @__PURE__ */ React.createElement("div", { ref: bottom, className: "end" }, !list.length ? view === "Bookmarks" && !saved.length ? "Bookmark a post to save it here." : "No matching posts for this date" : limit >= list.length ? "End of archive" : "Loading\u2026", !list.length && (query || type || day !== today || topic !== topics[0]) && /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("button", { className: "blue", onClick: clear }, "Clear filters"))))), /* @__PURE__ */ React.createElement("aside", null, search, /* @__PURE__ */ React.createElement("section", { className: "topics" }, /* @__PURE__ */ React.createElement("h2", null, tech ? "Topics" : "Archive"), tech ? topics.map((t) => /* @__PURE__ */ React.createElement("button", { key: t, "aria-pressed": topic === t, onClick: () => pick(t) }, t, /* @__PURE__ */ React.createElement("span", null, fmt(t === topics[0] ? base.length : base.filter((p) => p.topics.includes(t)).length)))) : /* @__PURE__ */ React.createElement("p", null, view === "Bookmarks" ? "Bookmarks are saved in this browser." : "All " + fmt(data2.length) + " archived posts, including " + fmt(data2.filter((p) => p.older).length) + " older posts.")), /* @__PURE__ */ React.createElement("footer", null, "Dates shown in your local time", /* @__PURE__ */ React.createElement("br", null), tech ? "Tech updates focuses on releases, research and engineering news. Promotions and testimonials stay in All posts. " : "Post links open on X.")), toast && /* @__PURE__ */ React.createElement("div", { className: "toast" }, toast));
 }
 ReactDOM.createRoot(document.getElementById("root")).render(/* @__PURE__ */ React.createElement(App, null));
