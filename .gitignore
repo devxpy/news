@@ -1,0 +1,12 @@
+# Keep new files local until explicitly reviewed.
+/*
+!/.gitignore
+!/wrangler.jsonc
+!/public/
+/public/*
+!/public/.assetsignore
+!/public/_headers
+!/public/index.html
+!/public/style.css
+!/public/app.js
+!/public/react.js
