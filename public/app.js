@@ -1472,6 +1472,100 @@ function CoverArt({ variant, serial }) {
     return /* @__PURE__ */ React.createElement("g", { key: i, transform: "translate(" + i * 12 + " " + (148 - h) + ")" }, /* @__PURE__ */ React.createElement("path", { d: "M0 0l9 -6 3 4V" + h + "H0Z", fill: ink }), /* @__PURE__ */ React.createElement("path", { d: "M9 -6v" + (h + 6), stroke: paper, strokeWidth: "1.3" }), repeat(Math.floor(h / 9), (j) => /* @__PURE__ */ React.createElement("rect", { key: j, x: "2", y: j * 9 + 3, width: "4", height: "2", fill: "currentColor" })));
   })) : /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("circle", { cx: "100", cy: "74", r: "61", fill: ink }), repeat(36, (i) => /* @__PURE__ */ React.createElement("ellipse", { key: i, cx: "100", cy: "74", rx: "92", ry: "28", transform: "rotate(" + i * (serial % 3 + 4) + " 100 74)", fill: "none", stroke: paper, strokeWidth: ".85" })), /* @__PURE__ */ React.createElement("circle", { cx: "100", cy: "74", r: "22", fill: "currentColor" }), /* @__PURE__ */ React.createElement("circle", { cx: "100", cy: "74", r: "13", fill: paper }))));
 }
+function liftIssue(button) {
+  if (!Element.prototype.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return null;
+  const cover = button.querySelector(".cover"), shelf = button.closest(".shelfOpen");
+  if (!cover || !shelf) return null;
+  const from = cover.getBoundingClientRect(), style = getComputedStyle(cover);
+  const angle = style.transform === "none" ? 0 : Math.atan2(new DOMMatrix(style.transform).b, new DOMMatrix(style.transform).a);
+  const pieces = [...cover.children].map((el) => {
+    const box = el.getBoundingClientRect();
+    const x = box.left + box.width / 2 - from.left - from.width / 2, y = box.top + box.height / 2 - from.top - from.height / 2;
+    return {
+      x: x * Math.cos(angle) + y * Math.sin(angle),
+      y: y * Math.cos(angle) - x * Math.sin(angle),
+      width: el.clientWidth,
+      height: el.clientHeight
+    };
+  });
+  const scene = document.createElement("div");
+  scene.className = "issueOpening";
+  scene.setAttribute("aria-hidden", "true");
+  const backdrop = shelf.cloneNode(true);
+  backdrop.className = "openingShelf";
+  backdrop.inert = true;
+  backdrop.querySelector(".grain")?.remove();
+  backdrop.style.top = shelf.getBoundingClientRect().top + "px";
+  const buttons = [...shelf.querySelectorAll(".issue")];
+  backdrop.querySelectorAll(".cover")[buttons.indexOf(button)].style.visibility = "hidden";
+  const frame = document.createElement("div");
+  frame.className = "openingFrame";
+  const lid = document.createElement("div");
+  lid.className = "openingLid";
+  const front = cover.cloneNode(true);
+  front.style.setProperty("--ink", style.getPropertyValue("--ink"));
+  const back = document.createElement("div");
+  back.className = "openingInside";
+  const shade = document.createElement("div");
+  shade.className = "openingShadow";
+  lid.append(front, back);
+  frame.append(shade, lid);
+  scene.append(backdrop, frame);
+  return { scene, frame, lid, front, backdrop, shade, from, angle, pieces, width: cover.offsetWidth, height: cover.offsetHeight };
+}
+function animateIssue(book, main) {
+  const { scene, frame, lid, front, backdrop, shade, from, angle, width, height, pieces } = book;
+  const to = main.getBoundingClientRect();
+  const animations = [];
+  let done = false, timer;
+  function finish() {
+    if (done) return;
+    done = true;
+    clearTimeout(timer);
+    window.removeEventListener("resize", finish);
+    for (const animation of animations) animation.cancel();
+    scene.remove();
+    main.inert = false;
+  }
+  function play(node, frames, duration, easing, delay = 0) {
+    const animation = node.animate(frames, { duration, easing, delay, fill: "both" });
+    animations.push(animation);
+    return animation;
+  }
+  try {
+    Object.assign(frame.style, { left: to.x + "px", top: to.y + "px", width: to.width + "px", height: to.height + "px", perspective: Math.max(to.width * 3, 1100) + "px" });
+    front.style.setProperty("--measure", Math.min(to.width, to.height * 0.74) + "px");
+    document.body.append(scene);
+    main.inert = true;
+    const dx = from.x + from.width / 2 - to.x - to.width / 2, dy = from.y + from.height / 2 - to.y - to.height / 2;
+    const start = "translate3d(" + dx + "px," + dy + "px,0) rotate(" + angle + "rad) scale(" + width / to.width + "," + height / to.height + ")";
+    const liftFrom = (el, transform) => play(el, [{ transform }, { transform: "none" }], 420, "cubic-bezier(.24,.72,.23,1)");
+    const moves = [...front.children].map((el, i) => {
+      const box = el.getBoundingClientRect(), p = pieces[i];
+      const x = p.x * to.width / width - (box.x + box.width / 2 - to.x - to.width / 2);
+      const y = p.y * to.height / height - (box.y + box.height / 2 - to.y - to.height / 2);
+      return "translate(" + x + "px," + y + "px) scale(" + p.width * to.width / (width * box.width) + "," + p.height * to.height / (height * box.height) + ")";
+    });
+    moves.forEach((move, i) => liftFrom(front.children[i], move));
+    const lift = liftFrom(frame, start);
+    play(backdrop, [{ opacity: 1 }, { opacity: 0 }], 350, "ease-in-out");
+    play(main, [{ opacity: 0 }, { opacity: 1 }], 125, "ease-out", 295);
+    window.addEventListener("resize", finish);
+    timer = setTimeout(finish, 2200);
+    Promise.all([lift.finished, new Promise((resolve) => book.ready = resolve)]).then(() => {
+      if (done) return;
+      clearTimeout(timer);
+      timer = setTimeout(finish, 1e3);
+      paperSound.play("turn");
+      play(shade, [{ opacity: 0.72, transform: "scaleX(1)" }, { opacity: 0.56, transform: "scaleX(.65)", offset: 0.35 }, { opacity: 0, transform: "scaleX(.05)" }], 455, "ease-out");
+      play(frame, [{ opacity: 1, offset: 0 }, { opacity: 1, offset: 0.65 }, { opacity: 0 }], 485, "linear");
+      play(lid, [{ transform: "rotateY(0deg)" }, { transform: "rotateY(-164deg)" }], 525, "cubic-bezier(.36,.04,.16,1)").onfinish = finish;
+    }).catch(finish);
+  } catch {
+    finish();
+  }
+  return finish;
+}
 function Stand({ issues, today, open, feed, preview, refresh }) {
   const [busy, setBusy] = state(false);
   async function update() {
@@ -1487,7 +1581,7 @@ function Stand({ issues, today, open, feed, preview, refresh }) {
   const all = [...issues.values()].sort((a, b) => b.day.localeCompare(a.day));
   return /* @__PURE__ */ React.createElement("div", { className: "stand" }, !preview && /* @__PURE__ */ React.createElement(Grain, null), /* @__PURE__ */ React.createElement("div", { className: "sign" }, /* @__PURE__ */ React.createElement("span", null, "Newsstand"), !preview && /* @__PURE__ */ React.createElement(PageSounds, { compact: true }), !preview && /* @__PURE__ */ React.createElement("button", { className: "refreshStand", title: "Refresh newsstand", "aria-label": "Refresh newsstand", "aria-busy": busy, disabled: busy, onClick: update }, /* @__PURE__ */ React.createElement("svg", { width: "17", height: "17", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "1.8", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, /* @__PURE__ */ React.createElement("path", { d: "M20 10a8.3 8.3 0 1 0-.8 6M20 4v6h-6" }))), /* @__PURE__ */ React.createElement("button", { onClick: feed }, "Feed \u2197")), /* @__PURE__ */ React.createElement("h1", null, "The Dispatch"), /* @__PURE__ */ React.createElement("p", { className: "edition" }, "Daily archive"), /* @__PURE__ */ React.createElement("div", { className: "shelves" }, all.slice(0, more ? all.length : 8).map(({ day: d, count, tech }) => {
     const date = /* @__PURE__ */ new Date(d + "T12:00:00"), serial = Math.abs(Math.round(Date.parse(d) / 864e5)), v = serial % 4;
-    return /* @__PURE__ */ React.createElement("button", { key: d, className: "issue", onClick: () => open(d, tech ? "Tech updates" : "All posts"), style: { "--ink": ["#b65031", "#427c78", "#cb8737", "#57688b", "#967341", "#9a534c", "#476454", "#7c5870", "#29707c", "#af6c37", "#715746"][serial % 11] } }, /* @__PURE__ */ React.createElement("span", { className: "cover" }, /* @__PURE__ */ React.createElement("span", { className: "editionLine" }, d === today ? "Today" : date.toLocaleDateString("en-US", { weekday: "long" }), " \xB7 ", d.slice(0, 4)), /* @__PURE__ */ React.createElement("strong", null, "The Dispatch"), /* @__PURE__ */ React.createElement(CoverArt, { variant: v, serial }), /* @__PURE__ */ React.createElement("b", null, date.toLocaleDateString("en-US", { month: "long", day: "numeric" })), /* @__PURE__ */ React.createElement("span", { className: "countLine" }, tech ? "Tech updates" : "All posts", " \xB7 ", fmt(tech || count))));
+    return /* @__PURE__ */ React.createElement("button", { key: d, className: "issue", onClick: (event) => open(d, tech ? "Tech updates" : "All posts", event.currentTarget), style: { "--ink": ["#b65031", "#427c78", "#cb8737", "#57688b", "#967341", "#9a534c", "#476454", "#7c5870", "#29707c", "#af6c37", "#715746"][serial % 11] } }, /* @__PURE__ */ React.createElement("span", { className: "cover" }, /* @__PURE__ */ React.createElement("span", { className: "editionLine" }, d === today ? "Today" : date.toLocaleDateString("en-US", { weekday: "long" }), " \xB7 ", d.slice(0, 4)), /* @__PURE__ */ React.createElement("strong", null, "The Dispatch"), /* @__PURE__ */ React.createElement(CoverArt, { variant: v, serial }), /* @__PURE__ */ React.createElement("b", null, date.toLocaleDateString("en-US", { month: "long", day: "numeric" })), /* @__PURE__ */ React.createElement("span", { className: "countLine" }, tech ? "Tech updates" : "All posts", " \xB7 ", fmt(tech || count))));
   })), all.length > 8 && /* @__PURE__ */ React.createElement("button", { className: "archiveSwitch", onClick: () => expand(!more) }, more ? "Recent issues" : "Browse all " + all.length + " issues"));
 }
 function App() {
@@ -1510,7 +1604,9 @@ function App() {
     } catch {
     }
   }
-  function openIssue(d, v) {
+  const opening = useRef(null);
+  function openIssue(d, v, button) {
+    opening.current = liftIssue(button);
     setView(v);
     setDay(d);
     setQuery("");
@@ -1614,6 +1710,18 @@ function App() {
   };
   const tech = view === "Tech updates";
   const { data, loading, error, retry } = useIssue(source, issues, day, tech, cards && stand);
+  React.useLayoutEffect(() => {
+    const book = opening.current;
+    if (!book || stand || !cards) return;
+    const finish = animateIssue(book, document.querySelector("main.cardMode"));
+    return () => {
+      finish();
+      opening.current = null;
+    };
+  }, [stand, cards]);
+  React.useLayoutEffect(() => {
+    if (!loading) opening.current?.ready?.();
+  }, [loading, stand]);
   const searchable = React.useMemo(() => searchIndex(data), [data]);
   const postDays = React.useMemo(() => data.map((p) => localDay(new Date(p.utc))), [data]);
   const dates = React.useMemo(() => [today, ...[...issues.keys()].filter((d) => d < today && (!tech || issues.get(d).recent || d === day)).sort().reverse()], [today, issues, tech, day]);
