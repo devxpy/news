@@ -45,3 +45,9 @@ footer{font-size:13px;color:#92989e}
 .briefs summary{border-top:1px solid #27343d;padding:8px 14px;cursor:pointer;color:#60bbf8;font-size:13px}
 .briefs details .brief{border-top:1px solid #27343d}
 @media(max-width:480px){.summary>span{width:100%}.summary select{max-width:36%;padding:3px 0}.brief{padding:10px}}
+html,body{overscroll-behavior-y:none}
+.pull{overflow:hidden;display:flex;align-items:center;justify-content:center;gap:8px;color:#73c4ff;font-size:14px;transition:height .16s ease;overflow-anchor:none;pointer-events:none}
+.pull span{font-size:21px;transition:transform .15s ease}
+.pull .spinning{animation:pullspin .8s linear infinite}
+@keyframes pullspin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.pull,.pull span{transition:none}.pull .spinning{animation:none}}

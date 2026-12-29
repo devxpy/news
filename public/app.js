@@ -45,12 +45,13 @@ function Card({ p, marked, bookmark, copy }) {
 }
 const topics = ["All topics", "AI & ML", "Development", "Hardware", "Robotics & space", "Security & cloud", "Apps & products"];
 const fmt = (n) => n.toLocaleString("en-US");
-const searchable = data.map((p) => [p.url, p.ctx, ...p.texts, ...p.names.flatMap((n) => n.slice(0, 2)), p.card, p.article, p.grok, p.utc, ...(p.summaries || []).flatMap((s) => [s.title, s.text, s.url])].join(" ").toLowerCase());
-const dates = [...new Set(data.filter((p) => !p.older).map((p) => p.utc.slice(0, 10)))].sort().reverse();
+const searchIndex = (data2) => data2.map((p) => [p.url, p.ctx, ...p.texts, ...p.names.flatMap((n) => n.slice(0, 2)), p.card, p.article, p.grok, p.utc, ...(p.summaries || []).flatMap((s) => [s.title, s.text, s.url])].join(" ").toLowerCase());
+const getDates = (data2) => [...new Set(data2.filter((p) => !p.older).map((p) => p.utc.slice(0, 10)))].sort().reverse();
 const dateName = (d) => new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const positionKey = "publicTechSaved:reading-v1";
 if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 function readPosition() {
+  const dates = getDates(data);
   try {
     const p = JSON.parse(localStorage.getItem(positionKey));
     if (p && ["Tech updates", "All posts", "Bookmarks"].includes(p.view) && topics.includes(p.topic) && ["", "papers", "summaries"].includes(p.type) && typeof p.query === "string" && typeof p.url === "string" && Number.isFinite(p.top))
@@ -117,7 +118,7 @@ function useReadingPosition(list, filters, position, limit, setLimit) {
       window.removeEventListener("pagehide", store);
       document.removeEventListener("visibilitychange", hide);
     };
-  }, [key, limit, list.length]);
+  }, [key, limit, list]);
 }
 function timeLabel(d, now) {
   if (d.toDateString() !== now.toDateString()) return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: d.getFullYear() === now.getFullYear() ? void 0 : "numeric" });
@@ -139,7 +140,102 @@ function TimeStamp({ utc }) {
   }, [utc, now]);
   return /* @__PURE__ */ React.createElement("time", { dateTime: utc, title: d.toLocaleString() }, timeLabel(d, now));
 }
+function bindPull(node, show, refresh) {
+  let origin = null, dragging = false, distance = 0;
+  const cancel = () => {
+    origin = null;
+    dragging = false;
+    distance = 0;
+    show(0);
+  };
+  function start(e) {
+    cancel();
+    if (window.scrollY > 0 || e.touches.length !== 1 || e.target.closest("input,select,button,summary,video,textarea") || window.getSelection()?.toString()) return;
+    origin = e.touches[0];
+  }
+  function move(e) {
+    if (!origin) return;
+    if (window.scrollY > 0 || e.touches.length !== 1 || !e.cancelable) return cancel();
+    const dy = e.touches[0].clientY - origin.clientY;
+    const dx = Math.abs(e.touches[0].clientX - origin.clientX);
+    if (!dragging) {
+      if (dy < 0 || dx > Math.max(4, dy)) return cancel();
+      if (dy <= 0) return;
+      dragging = true;
+    }
+    e.preventDefault();
+    distance = Math.max(0, Math.min(140, dy));
+    show(distance);
+  }
+  function end() {
+    const trigger = dragging && distance >= 90 && window.scrollY <= 0;
+    cancel();
+    if (trigger) refresh();
+  }
+  const listeners = { touchstart: start, touchmove: move, touchend: end, touchcancel: cancel };
+  for (const [event, fn] of Object.entries(listeners)) node.addEventListener(event, fn, { passive: event !== "touchmove" });
+  return () => {
+    for (const [event, fn] of Object.entries(listeners)) node.removeEventListener(event, fn);
+  };
+}
+async function getSnapshot() {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15e3);
+  try {
+    const response = await fetch(location.href, { cache: "no-store", signal: controller.signal, redirect: "error" });
+    if (!response.ok) throw Error("Fetch failed");
+    const page = await response.text();
+    const marker = 'id="posts">';
+    const start = page.indexOf(marker), end = page.indexOf("<\/script>", start);
+    if (start < 0 || end < 0) throw Error("Missing posts");
+    const rows = JSON.parse(page.slice(start + marker.length, end));
+    if (!Array.isArray(rows) || !rows.length || !rows.every((r) => r.url && r.utc && r.names?.length && Array.isArray(r.texts) && Array.isArray(r.topics))) throw Error("Invalid posts");
+    return rows;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+function PullRefresh({ onRefresh }) {
+  const [distance, show] = state(0), [busy, setBusy] = state(false);
+  const marker = useRef(null), handler = useRef(onRefresh), pending = useRef(false);
+  handler.current = onRefresh;
+  useEffect(() => bindPull(marker.current.closest("main"), (n) => {
+    if (!pending.current) show(n);
+  }, async () => {
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    try {
+      await handler.current();
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  }), []);
+  const ready = distance >= 90;
+  return /* @__PURE__ */ React.createElement("div", { ref: marker, className: "pull", role: "status", style: { height: busy ? 48 : distance * 0.52, transition: distance ? "none" : void 0 } }, (distance > 0 || busy) && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("span", { "aria-hidden": "true", className: busy ? "spinning" : "", style: { transform: ready ? "rotate(180deg)" : "none" } }, busy ? "\u21BB" : "\u2193"), busy ? "Refreshing\u2026" : ready ? "Release to refresh" : "Pull to refresh"));
+}
+const initialData = data;
 function App() {
+  const [data2, setData] = state(initialData);
+  const searchable = React.useMemo(() => searchIndex(data2), [data2]);
+  const dates = React.useMemo(() => getDates(data2), [data2]);
+  async function refresh() {
+    if (location.protocol === "file:") {
+      location.reload();
+      return;
+    }
+    try {
+      const next = await getSnapshot();
+      const known = new Set(data2.map((p) => p.url));
+      const added = next.filter((p) => !known.has(p.url)).length;
+      setData(next);
+      if (day && day !== "Older" && !getDates(next).includes(day)) setDay("");
+      notify(added ? fmt(added) + (added === 1 ? " new post in archive" : " new posts in archive") : "No new posts");
+    } catch {
+      notify("Couldn\u2019t refresh. Pull down to retry.");
+    }
+  }
   const [position] = state(readPosition);
   const [type, setType] = state(position.type || ""), [query, setQuery] = state(position.query || ""), [view, setView] = state(position.view || "Tech updates"), [limit, setLimit] = state(35), [topic, setTopic] = state(position.topic || "All topics"), [day, setDay] = state(position.day || ""), [toast, tell] = state(""), [saved, save] = state(() => {
     try {
@@ -189,9 +285,9 @@ function App() {
   const tech = view === "Tech updates";
   const base = React.useMemo(() => {
     let q = query.trim().toLowerCase();
-    return data.filter((p, i) => (tech ? p.tech && !p.older : view === "Bookmarks" ? saved.includes(p.url) : true) && (!type || (type === "papers" ? p.summaries?.some((s) => s.paper) : p.summaries)) && (!day || (day === "Older" ? p.older : !p.older && p.utc.slice(0, 10) === day)) && (!q || searchable[i].includes(q)));
-  }, [query, view, saved, day, type]);
-  const list = topic === "All topics" ? base : base.filter((p) => p.topics.includes(topic));
+    return data2.filter((p, i) => (tech ? p.tech && !p.older : view === "Bookmarks" ? saved.includes(p.url) : true) && (!type || (type === "papers" ? p.summaries?.some((s) => s.paper) : p.summaries)) && (!day || (day === "Older" ? p.older : !p.older && p.utc.slice(0, 10) === day)) && (!q || searchable[i].includes(q)));
+  }, [query, view, saved, day, type, data2]);
+  const list = React.useMemo(() => topic === "All topics" ? base : base.filter((p) => p.topics.includes(topic)), [base, topic]);
   useReadingPosition(list, { type, query, view, topic, day }, position, limit, setLimit);
   useEffect(() => {
     const observer = new IntersectionObserver((es) => {
@@ -212,9 +308,9 @@ function App() {
     setDay(e.target.value);
     reset();
   } }, /* @__PURE__ */ React.createElement("option", { value: "" }, "All dates"), dates.map((d) => /* @__PURE__ */ React.createElement("option", { value: d, key: d }, dateName(d))), !tech && /* @__PURE__ */ React.createElement("option", null, "Older"));
-  return /* @__PURE__ */ React.createElement("div", { className: "shell" }, /* @__PURE__ */ React.createElement("main", null, /* @__PURE__ */ React.createElement("header", null, ["Tech updates", "All posts", "Bookmarks"].map((t) => /* @__PURE__ */ React.createElement("button", { key: t, "aria-pressed": view === t, className: view === t ? "active" : "", onClick: () => select(t) }, t))), /* @__PURE__ */ React.createElement("div", { className: "compact" }, search), /* @__PURE__ */ React.createElement("div", { className: "summary" }, /* @__PURE__ */ React.createElement("span", { "aria-live": "polite" }, fmt(list.length), " ", list.length === 1 ? "post" : "posts"), /* @__PURE__ */ React.createElement("select", { "aria-label": "Content", value: type, onChange: (e) => {
+  return /* @__PURE__ */ React.createElement("div", { className: "shell" }, /* @__PURE__ */ React.createElement("main", null, /* @__PURE__ */ React.createElement("header", null, ["Tech updates", "All posts", "Bookmarks"].map((t) => /* @__PURE__ */ React.createElement("button", { key: t, "aria-pressed": view === t, className: view === t ? "active" : "", onClick: () => select(t) }, t))), /* @__PURE__ */ React.createElement(PullRefresh, { onRefresh: refresh }), /* @__PURE__ */ React.createElement("div", { className: "compact" }, search), /* @__PURE__ */ React.createElement("div", { className: "summary" }, /* @__PURE__ */ React.createElement("span", { "aria-live": "polite" }, fmt(list.length), " ", list.length === 1 ? "post" : "posts"), /* @__PURE__ */ React.createElement("select", { "aria-label": "Content", value: type, onChange: (e) => {
     setType(e.target.value);
     reset();
-  } }, /* @__PURE__ */ React.createElement("option", { value: "" }, "All types"), /* @__PURE__ */ React.createElement("option", { value: "papers" }, "Papers"), /* @__PURE__ */ React.createElement("option", { value: "summaries" }, "Summaries")), tech && /* @__PURE__ */ React.createElement("select", { className: "compact", "aria-label": "Topic", value: topic, onChange: (e) => pick(e.target.value) }, topics.map((t) => /* @__PURE__ */ React.createElement("option", { key: t }, t))), chooseDate), list.slice(0, limit).map((p) => /* @__PURE__ */ React.createElement(Card, { key: p.url, p, copy, bookmark, marked: saved.includes(p.url) })), /* @__PURE__ */ React.createElement("div", { ref: bottom, className: "end" }, !list.length ? view === "Bookmarks" && !saved.length ? "Bookmark a post to save it here." : "No matching posts" : limit >= list.length ? "End of archive" : "Loading\u2026", !list.length && (query || type || day || topic !== topics[0]) && /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("button", { className: "blue", onClick: clear }, "Clear filters")))), /* @__PURE__ */ React.createElement("aside", null, search, /* @__PURE__ */ React.createElement("section", { className: "topics" }, /* @__PURE__ */ React.createElement("h2", null, tech ? "Topics" : "Archive"), tech ? topics.map((t) => /* @__PURE__ */ React.createElement("button", { key: t, "aria-pressed": topic === t, onClick: () => pick(t) }, t, /* @__PURE__ */ React.createElement("span", null, fmt(t === topics[0] ? base.length : base.filter((p) => p.topics.includes(t)).length)))) : /* @__PURE__ */ React.createElement("p", null, view === "Bookmarks" ? "Bookmarks are saved in this browser." : "All " + fmt(data.length) + " archived posts, including " + fmt(data.filter((p) => p.older).length) + " older posts.")), /* @__PURE__ */ React.createElement("footer", null, "Last 72 hours \xB7 UTC", /* @__PURE__ */ React.createElement("br", null), tech ? "Tech updates focuses on releases, research and engineering news. Promotions and testimonials stay in All posts. " : "Post links open on X.")), toast && /* @__PURE__ */ React.createElement("div", { className: "toast" }, toast));
+  } }, /* @__PURE__ */ React.createElement("option", { value: "" }, "All types"), /* @__PURE__ */ React.createElement("option", { value: "papers" }, "Papers"), /* @__PURE__ */ React.createElement("option", { value: "summaries" }, "Summaries")), tech && /* @__PURE__ */ React.createElement("select", { className: "compact", "aria-label": "Topic", value: topic, onChange: (e) => pick(e.target.value) }, topics.map((t) => /* @__PURE__ */ React.createElement("option", { key: t }, t))), chooseDate), list.slice(0, limit).map((p) => /* @__PURE__ */ React.createElement(Card, { key: p.url, p, copy, bookmark, marked: saved.includes(p.url) })), /* @__PURE__ */ React.createElement("div", { ref: bottom, className: "end" }, !list.length ? view === "Bookmarks" && !saved.length ? "Bookmark a post to save it here." : "No matching posts" : limit >= list.length ? "End of archive" : "Loading\u2026", !list.length && (query || type || day || topic !== topics[0]) && /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("button", { className: "blue", onClick: clear }, "Clear filters")))), /* @__PURE__ */ React.createElement("aside", null, search, /* @__PURE__ */ React.createElement("section", { className: "topics" }, /* @__PURE__ */ React.createElement("h2", null, tech ? "Topics" : "Archive"), tech ? topics.map((t) => /* @__PURE__ */ React.createElement("button", { key: t, "aria-pressed": topic === t, onClick: () => pick(t) }, t, /* @__PURE__ */ React.createElement("span", null, fmt(t === topics[0] ? base.length : base.filter((p) => p.topics.includes(t)).length)))) : /* @__PURE__ */ React.createElement("p", null, view === "Bookmarks" ? "Bookmarks are saved in this browser." : "All " + fmt(data2.length) + " archived posts, including " + fmt(data2.filter((p) => p.older).length) + " older posts.")), /* @__PURE__ */ React.createElement("footer", null, "Last 72 hours \xB7 UTC", /* @__PURE__ */ React.createElement("br", null), tech ? "Tech updates focuses on releases, research and engineering news. Promotions and testimonials stay in All posts. " : "Post links open on X.")), toast && /* @__PURE__ */ React.createElement("div", { className: "toast" }, toast));
 }
 ReactDOM.createRoot(document.getElementById("root")).render(/* @__PURE__ */ React.createElement(App, null));
