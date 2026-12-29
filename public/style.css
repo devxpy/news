@@ -469,9 +469,19 @@ main.cardMode{
 }
 .mast{padding-inline:7px 9px}
 .mast button{min-width:44px}
-.cardMode .steps{padding:12px 9px calc(12px + var(--safe-b));gap:clamp(8px,3vw,20px)}
+/* Measure clearance from the paper stack (4.5px overhang) and inner stitch edges. */
+.cardMode .steps{
+ --clearance:12px;
+ --above:calc(var(--clearance) + 4.5px);
+ --below:8px;
+ padding:var(--above) 6px calc(var(--clearance) + var(--below) + var(--safe-b)) 4px;
+ gap:clamp(8px,3vw,20px)
+}
+@media(max-width:999px){
+ .cardMode .steps{--clearance:10px;--below:4px;padding-left:5px}
+}
 .cardMode .steps button,.cardMode .steps .scrub{min-width:44px;min-height:44px}
-.cardMode .steps .scrubbing{top:12px}
+.cardMode .steps .scrubbing{top:var(--above)}
 @media(max-width:520px){
  .mast{padding-inline:4px 6px}
  .mast button{width:44px}
@@ -503,8 +513,7 @@ main.cardMode{
  .shell:has(.cardMode){padding-block:0}
  main.cardMode{height:100dvh;padding-top:var(--safe-t)}
  .mast{height:44px}
- .cardMode .steps{padding-block:6px calc(6px + var(--safe-b))}
- .cardMode .steps .scrubbing{top:6px}
+ .cardMode .steps{--clearance:7px}
  .folio{height:28px;margin-bottom:2px}
  .folio .ribbon{width:25px;height:40px;padding-top:9px}
  .leaf .content{margin-top:8px}
