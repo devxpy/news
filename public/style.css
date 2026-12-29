@@ -261,3 +261,11 @@ body:has(.shelfOpen),.shelfPreview{background:radial-gradient(ellipse at 50% 20%
 .shelfPreview.revealed{visibility:visible;will-change:opacity}
 .cardMode.leaving{will-change:transform;user-select:none;-webkit-user-select:none}
 .cardMode.leaving,.cardMode.leaving *,.cardMode.leaving article:before,.cardMode.leaving article:after{cursor:grabbing}
+.binding .seam{overflow:hidden;width:27px;box-shadow:none;border-radius:4px 0 0 4px;isolation:isolate}
+.hinge,.stitches{position:absolute;inset:0}
+.stitches{display:flex;flex-direction:column;padding-block:1.5cqh}
+.stitches svg{flex:1 1 0;min-height:0;width:100%;display:block}
+@container (max-height:870px){.stitches svg:nth-child(n+8){display:none}}
+@container (max-height:590px){.stitches svg:nth-child(n+6){display:none}}
+@container (max-height:405px){.stitches svg:nth-child(n+4){display:none}}
+@media(max-width:520px){.binding .seam{width:18px}}
