@@ -281,8 +281,4 @@ body:has(.shelfOpen),.shelfPreview{background:radial-gradient(ellipse at 50% 20%
 .pageSample{position:absolute;inset:0;z-index:2;overflow:hidden;border-radius:var(--corners);background:#f6edd5;pointer-events:none}
 .pageSample .leaf,.pageSample article{pointer-events:none;overflow:hidden}
 .binding:has(+.steps .scrubbing){pointer-events:none}
-@media(prefers-reduced-motion:no-preference){
- .flick{position:absolute;inset:0 0 0 auto;width:10%;background:linear-gradient(90deg,transparent,#67431933 30%,#ebdab9 34%,#fff7e3 85%,#967856);animation:riffle .14s ease-out both;transform-origin:right}
- @keyframes riffle{from{transform:scaleX(1)}to{transform:scaleX(0)}}
-}
 @media(max-width:999px){.steps .scrub{min-height:44px}}

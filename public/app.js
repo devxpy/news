@@ -320,7 +320,7 @@ function bindScrub(node, count, current, preview, commit) {
     frame = 0;
     if (node.hasPointerCapture(id)) node.releasePointerCapture(id);
     if (active) {
-      preview(null);
+      preview(null, accept ? index : null);
       if (accept && index !== current) commit(index);
     }
   }
@@ -381,11 +381,32 @@ function bindScrub(node, count, current, preview, commit) {
     cancel();
   };
 }
-function PageScrubber({ list, current, rail, render, commit }) {
+function PageScrubber({ list, current, rail, render, commit, offsets }) {
   const node = useRef(null);
   const [preview, setPreview] = state(null);
   const n = preview ?? current, active = preview !== null;
-  React.useLayoutEffect(() => bindScrub(node.current, list.length, current, setPreview, commit), [list, current, commit]);
+  const [flip, setFlip] = state(null);
+  const desired = useRef(current);
+  function show(index, landing) {
+    const from = desired.current ?? current;
+    setPreview(index);
+    const target = index ?? landing;
+    desired.current = target;
+    if (target == null || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setFlip(null);
+      return;
+    }
+    setFlip((old) => old || (target !== from ? { from, to: target } : null));
+  }
+  const finish = React.useCallback((page) => {
+    const to = desired.current;
+    setFlip(to == null || page === to ? null : { from: page, to });
+  }, []);
+  React.useLayoutEffect(() => {
+    if (current !== desired.current) setFlip(null);
+    desired.current = current;
+    return bindScrub(node.current, list.length, current, show, commit);
+  }, [list, current, commit]);
   const label = "Page " + fmt(n + 1) + " of " + fmt(list.length);
   const percent = active ? n / Math.max(1, list.length - 1) : (n + 1) / list.length;
   return /* @__PURE__ */ React.createElement(
@@ -405,12 +426,48 @@ function PageScrubber({ list, current, rail, render, commit }) {
     },
     /* @__PURE__ */ React.createElement("span", { className: "pageNumber" }, label),
     /* @__PURE__ */ React.createElement("div", { className: "meter" }, /* @__PURE__ */ React.createElement("div", { style: { width: percent * 100 + "%" } })),
-    active && rail.current && n !== current && ReactDOM.createPortal(
-      /* @__PURE__ */ React.createElement("div", { className: "pageSample", inert: "", "aria-hidden": "true" }, /* @__PURE__ */ React.createElement("div", { className: "leaf" }, render(list[n])), /* @__PURE__ */ React.createElement("div", { className: "flick", key: n })),
+    rail.current && ReactDOM.createPortal(
+      flip && (active || desired.current === current) ? /* @__PURE__ */ React.createElement(MemoScrubFlip, { key: flip.from + "-" + flip.to, ...flip, list, render, offsets, finish }) : active && n !== current ? /* @__PURE__ */ React.createElement("div", { className: "pageSample", inert: "", "aria-hidden": "true" }, /* @__PURE__ */ React.createElement("div", { className: "leaf" }, render(list[n]))) : null,
       rail.current.parentElement
     )
   );
 }
+function bendSheet({ grip, w, h, mask, face, flap, ridge }, p) {
+  const lift = Math.sin(Math.PI * p), k = (0.5 - grip) * 0.76 * lift * w / h;
+  const c = (1 - p) * w - k * h / 2, dx = c - w, r = 2 * k / (1 + k * k);
+  mask.style.transform = "matrix(1,0," + k + ",1," + dx + ",0)";
+  face.style.transform = "matrix(1,0," + -k + ",1," + -dx + ",0)";
+  flap.style.transform = "matrix(-1," + r + "," + k + "," + (1 - r * k) + "," + (w + c) + "," + -r * c + ")";
+  ridge.style.transform = "scaleX(" + Math.min(1, lift * 1.6) + ")";
+  flap.style.opacity = Math.min(1, lift * 10);
+}
+function ScrubFlip({ from, to, render, list, offsets, finish }) {
+  const root = useRef(null);
+  const backwards = to < from;
+  const front = backwards ? to : from, under = backwards ? from : to;
+  React.useLayoutEffect(() => {
+    const el = root.current;
+    const mask = el.querySelector(".mask");
+    const { width: w, height: h } = el.getBoundingClientRect();
+    const sheet = { w, h, grip: 0.89, mask, face: mask.children[0], flap: mask.children[1], ridge: mask.children[2] };
+    el.querySelectorAll("article").forEach((article, i) => {
+      article.scrollTop = offsets.current.get(list[i ? front : under].url) || 0;
+    });
+    const start = performance.now();
+    let frame;
+    function tick(now) {
+      const t = Math.min(1, Math.max(0, (now - start) / 420));
+      const p = t * t * (3 - 2 * t);
+      bendSheet(sheet, backwards ? 1 - p : p);
+      if (t < 1) frame = requestAnimationFrame(tick);
+      else finish(to);
+    }
+    tick(start);
+    return () => cancelAnimationFrame(frame);
+  }, [from, to]);
+  return /* @__PURE__ */ React.createElement("div", { ref: root, className: "pageSample turning", inert: "", "aria-hidden": "true" }, /* @__PURE__ */ React.createElement("div", { className: "leaf" }, render(list[under])), /* @__PURE__ */ React.createElement("div", { className: "mask" }, /* @__PURE__ */ React.createElement("div", { className: "leaf" }, render(list[front])), /* @__PURE__ */ React.createElement("div", { className: "reverse" }), /* @__PURE__ */ React.createElement("div", { className: "ridge" })));
+}
+const MemoScrubFlip = React.memo(ScrubFlip);
 function bindTurn(el, index, commit, offset, exitIssue) {
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
   let drag = null, turn = null, frame = 0, settling = false, block = false, lastWheel = -Infinity;
@@ -442,7 +499,7 @@ function bindTurn(el, index, commit, offset, exitIssue) {
     return true;
   }
   function paint(progress) {
-    const { dir, grip, w, h, mask, face, flap, ridge } = turn;
+    const { dir, w, mask } = turn;
     turn.progress = progress;
     if (turn.book) {
       const { book, shelf, distance } = turn;
@@ -457,13 +514,7 @@ function bindTurn(el, index, commit, offset, exitIssue) {
       mask.style.opacity = 1 - p;
       return;
     }
-    const lift = Math.sin(Math.PI * p), k = (0.5 - grip) * 0.76 * lift * w / h;
-    const c = (1 - p) * w - k * h / 2, dx = c - w, r = 2 * k / (1 + k * k);
-    mask.style.transform = "matrix(1,0," + k + ",1," + dx + ",0)";
-    face.style.transform = "matrix(1,0," + -k + ",1," + -dx + ",0)";
-    flap.style.transform = "matrix(-1," + r + "," + k + "," + (1 - r * k) + "," + (w + c) + "," + -r * c + ")";
-    ridge.style.transform = "scaleX(" + Math.min(1, lift * 1.6) + ")";
-    flap.style.opacity = Math.min(1, lift * 10);
+    bendSheet(turn, p);
   }
   function clear() {
     cancelAnimationFrame(frame);
@@ -669,7 +720,7 @@ function Deck({ list, filters, render, exitIssue }) {
       inert: n !== i ? "" : void 0
     },
     Math.abs(n - i) <= 2 && /* @__PURE__ */ React.createElement("div", { className: "mask" }, /* @__PURE__ */ React.createElement("div", { className: "leaf" }, render(p)), /* @__PURE__ */ React.createElement("div", { className: "reverse" }), /* @__PURE__ */ React.createElement("div", { className: "ridge" }))
-  ))), /* @__PURE__ */ React.createElement(LinenSeam, null)), /* @__PURE__ */ React.createElement("div", { role: "navigation", className: "steps", "aria-label": "Post navigation" }, /* @__PURE__ */ React.createElement("button", { disabled: !i, "aria-label": "Previous post", onClick: () => go(-1) }, "\u2190"), /* @__PURE__ */ React.createElement(PageScrubber, { list, current: i, rail, render, commit: setActive }), /* @__PURE__ */ React.createElement("button", { disabled: i === list.length - 1, "aria-label": "Next post", onClick: () => go(1) }, "\u2192")));
+  ))), /* @__PURE__ */ React.createElement(LinenSeam, null)), /* @__PURE__ */ React.createElement("div", { role: "navigation", className: "steps", "aria-label": "Post navigation" }, /* @__PURE__ */ React.createElement("button", { disabled: !i, "aria-label": "Previous post", onClick: () => go(-1) }, "\u2190"), /* @__PURE__ */ React.createElement(PageScrubber, { list, current: i, rail, offsets, render, commit: setActive }), /* @__PURE__ */ React.createElement("button", { disabled: i === list.length - 1, "aria-label": "Next post", onClick: () => go(1) }, "\u2192")));
 }
 function CoverArt({ variant, serial }) {
   const ink = "#202621", paper = "#f6eacb";
