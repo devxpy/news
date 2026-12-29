@@ -394,6 +394,13 @@ function Deck({ list, filters, render }) {
   useEffect(() => {
     const keydown = (e) => {
       if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || e.target.closest("input,select,textarea,[contenteditable=true],.menu")) return;
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        const page = rail.current?.children[i]?.querySelector("article");
+        if (!page) return;
+        e.preventDefault();
+        page.scrollBy({ top: e.key === "ArrowDown" ? 64 : -64, behavior: e.repeat || matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+        return;
+      }
       if (["ArrowLeft", "ArrowRight", "j", "k"].includes(e.key)) {
         e.preventDefault();
         go(["ArrowRight", "j"].includes(e.key) ? 1 : -1);
