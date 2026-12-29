@@ -306,7 +306,7 @@ function bindTurn(el, index, commit, offset, exitIssue) {
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
   let drag = null, turn = null, frame = 0, settling = false, block = false, lastWheel = -Infinity;
   const clamp = (x) => Math.max(0, Math.min(1, x));
-  function begin(dir, origin) {
+  function begin(dir, grip) {
     const dest = el.children[index + dir];
     if (!dest) {
       if (!drag || !exitIssue) return false;
@@ -322,10 +322,10 @@ function bindTurn(el, index, commit, offset, exitIssue) {
     }
     const front = el.children[Math.min(index, index + dir)], under = dir > 0 ? dest : el.children[index];
     const face = front.querySelector(".leaf"), mask = front.firstElementChild;
-    const { width: w, height: h } = el.getBoundingClientRect();
+    const { width: w, height: h, top } = el.getBoundingClientRect();
     if (!face || !w || !h) return false;
     dest.querySelector("article").scrollTop = offset(index + dir);
-    turn = { dir, origin, w, h, front, under, face, mask, flap: mask.children[1], ridge: mask.children[2], progress: 0 };
+    turn = { dir, grip, w, h, top, front, under, face, mask, flap: mask.children[1], ridge: mask.children[2], progress: 0 };
     front.classList.add("turning");
     under.classList.add("under");
     el.classList.add("inMotion");
@@ -333,7 +333,7 @@ function bindTurn(el, index, commit, offset, exitIssue) {
     return true;
   }
   function paint(progress) {
-    const { dir, origin, w, h, mask, face, flap, ridge } = turn;
+    const { dir, grip, w, h, mask, face, flap, ridge } = turn;
     turn.progress = progress;
     if (turn.book) {
       const { book, shelf, distance } = turn;
@@ -348,7 +348,7 @@ function bindTurn(el, index, commit, offset, exitIssue) {
       mask.style.opacity = 1 - p;
       return;
     }
-    const lift = Math.sin(Math.PI * p), k = (0.5 - origin) * 0.76 * lift * w / h;
+    const lift = Math.sin(Math.PI * p), k = (0.5 - grip) * 0.76 * lift * w / h;
     const c = (1 - p) * w - k * h / 2, dx = c - w, r = 2 * k / (1 + k * k);
     mask.style.transform = "matrix(1,0," + k + ",1," + dx + ",0)";
     face.style.transform = "matrix(1,0," + -k + ",1," + -dx + ",0)";
@@ -401,8 +401,7 @@ function bindTurn(el, index, commit, offset, exitIssue) {
   }
   function down(e) {
     if (!e.isPrimary || e.button !== 0 || turn || e.target.closest("button,summary,input,select,.menu,.media.multi")) return;
-    const rect = el.getBoundingClientRect();
-    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, last: e.clientX, time: e.timeStamp, v: 0, origin: clamp((e.clientY - rect.top) / rect.height) };
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, last: e.clientX, time: e.timeStamp, v: 0 };
   }
   function move(e) {
     const d = drag;
@@ -415,7 +414,7 @@ function bindTurn(el, index, commit, offset, exitIssue) {
         return;
       }
       block = true;
-      if (!begin(Math.sign(x), d.origin)) {
+      if (!begin(Math.sign(x), 0.5)) {
         drag = null;
         return;
       }
@@ -425,6 +424,7 @@ function bindTurn(el, index, commit, offset, exitIssue) {
     if (dt > 0) d.v = 0.32 * d.v + 0.68 * (d.last - e.clientX) / dt;
     d.time = e.timeStamp;
     d.last = e.clientX;
+    if (!turn.book) turn.grip = clamp((e.clientY - turn.top) / turn.h);
     d.progress = clamp(x * turn.dir / turn.w);
     if (!frame) frame = requestAnimationFrame(() => {
       frame = 0;
