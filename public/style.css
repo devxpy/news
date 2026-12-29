@@ -104,7 +104,7 @@ main.cardMode{width:630px;height:calc(100dvh - 28px);position:relative;isolation
 .leaf .txt{font:18px/1.49 var(--reading-font);font-kerning:normal;font-variant-ligatures:common-ligatures;text-wrap:pretty}
 .leaf .byline b,.leaf .paperTitle{color:#312417}
 .leaf .byline{font-size:14px}
-.leaf .byline>b{font:700 18px var(--reading-font)}
+.leaf .byline .profile>b{font:700 18px var(--reading-font)}
 .leaf .quote,.leaf .briefs,.leaf .preview,.leaf .articlePreview,.leaf .grokcard{color:#453522;border-radius:4px;border-color:#c7b999;background:#ac8c4410}
 .leaf .quote .txt{font-size:16px}
 .leaf .briefHead strong,.leaf .briefs summary,.leaf .briefHead a{color:#814024}
@@ -130,7 +130,7 @@ main.cardMode{width:630px;height:calc(100dvh - 28px);position:relative;isolation
 .cardMode+aside .topics button:hover,.cardMode+aside .topics button[aria-pressed=true]{background:#483121;color:#ffe4a9}
 .cardMode+aside .topics span,.cardMode+aside footer,.cardMode+aside .topics p{color:#bfa885}
 @media(max-width:999px){.shell:has(.cardMode){max-width:660px;padding:0}main.cardMode{width:100%;height:100dvh;border-radius:0;padding:1px 8px 0 13px}.cardMode:before{inset:3px 3px 3px 7px}.cardMode label{margin:2px 6px 6px;height:34px}.cardMode .summary{min-height:32px}.steps{padding:10px 7px max(6px,env(safe-area-inset-bottom))}}
-@media(max-width:520px){.leaf article{padding:0 14px 20px 21px}.leaf .txt{font-size:17px}.leaf .quote .txt,.leaf .brief{font-size:16px}.cardMode header>button{font-size:13px;line-height:14px;padding:0 2px}.cardMode header>button.mode{font-size:12px}.cardMode .summary{padding-inline:4px;font-size:12px}.folio{height:38px;margin-bottom:3px}.folio .ribbon{height:47px;width:27px}.leaf .byline>b{font-size:16px}.leaf .byline{font-size:13px}}
+@media(max-width:520px){.leaf article{padding:0 14px 20px 21px}.leaf .txt{font-size:17px}.leaf .quote .txt,.leaf .brief{font-size:16px}.cardMode header>button{font-size:13px;line-height:14px;padding:0 2px}.cardMode header>button.mode{font-size:12px}.cardMode .summary{padding-inline:4px;font-size:12px}.folio{height:38px;margin-bottom:3px}.folio .ribbon{height:47px;width:27px}.leaf .byline .profile>b{font-size:16px}.leaf .byline{font-size:13px}}
 @media(max-width:999px){
  main.cardMode{padding-top:calc(2px + env(safe-area-inset-top,0px));padding-left:calc(13px + env(safe-area-inset-left,0px));padding-right:calc(8px + env(safe-area-inset-right,0px))}
  .cardMode .steps{padding:12px 9px calc(16px + env(safe-area-inset-bottom,0px))}
@@ -289,6 +289,10 @@ body:has(.shelfOpen),.shelfPreview{background:radial-gradient(ellipse at 50% 20%
 .media .clip button.play:disabled{cursor:wait}
 .clipError{position:absolute;inset:0;background:#150e09cb;display:grid;place-content:center;text-align:center;gap:10px;color:white;font:15px system-ui}
 .clipError button,.clipError a{font:inherit;text-decoration:underline;color:#ffdfad;padding:6px}
+.heading>.byline{flex:1;min-width:0}
+.byline .profile{display:flex;align-items:center;min-width:0;gap:4px;cursor:pointer}
+.byline .profile:hover b,.byline .profile:hover span:last-child{text-decoration:underline}
+.byline .postTime{flex:none}
 .binding .seam{overflow:hidden;width:27px;box-shadow:none;border-radius:4px 0 0 4px;isolation:isolate}
 .hinge,.stitches{position:absolute;inset:0}
 .stitches{display:flex;flex-direction:column;pointer-events:none}
