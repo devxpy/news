@@ -11,3 +11,9 @@
 !/public/app.js
 !/public/react.js
 !/public/dispatch-v1.jpg
+!/public/issues/
+/public/issues/*
+!/public/issues/????-??-??.json
+!/public/issues/????-??-??.tech.json
+!/public/favicon.ico
+!/public/apple-touch-icon.png

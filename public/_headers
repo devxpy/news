@@ -1,8 +1,10 @@
 /*
-  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src https://pbs.twimg.com; connect-src 'self' https://api.fxtwitter.com; media-src https://video.twimg.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://pbs.twimg.com; connect-src 'self' https://api.fxtwitter.com; media-src https://video.twimg.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
   Referrer-Policy: no-referrer
   X-Content-Type-Options: nosniff
   Permissions-Policy: camera=(), microphone=(), geolocation=()
   X-Frame-Options: DENY
 /
   Cache-Control: no-cache
+/issues/*
+  Cache-Control: no-store

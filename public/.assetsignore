@@ -4,3 +4,7 @@
 !app.js
 !react.js
 !dispatch-v1.jpg
+!issues/
+!issues/*.json
+!favicon.ico
+!apple-touch-icon.png
