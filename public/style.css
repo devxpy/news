@@ -273,12 +273,21 @@ body:has(.shelfOpen),.shelfPreview{background:radial-gradient(ellipse at 50% 20%
 .sign .soundSwitch{margin-left:auto;margin-right:20px;padding:10px 4px;font:italic 14px Georgia,serif;letter-spacing:normal;text-transform:none}
 .binding .seam{overflow:hidden;width:27px;box-shadow:none;border-radius:4px 0 0 4px;isolation:isolate}
 .hinge,.stitches{position:absolute;inset:0}
-.stitches{display:flex;flex-direction:column;padding-block:1.5cqh}
-.stitches svg{flex:1 1 0;min-height:0;width:100%;display:block}
-@container (max-height:870px){.stitches svg:nth-child(n+8){display:none}}
-@container (max-height:590px){.stitches svg:nth-child(n+6){display:none}}
-@container (max-height:405px){.stitches svg:nth-child(n+4){display:none}}
-@media(max-width:520px){.binding .seam{width:18px}}
+.stitches{display:flex;flex-direction:column;pointer-events:none}
+.stitches svg{flex:0 0 max(92px,12cqh);width:100%;display:block;min-height:0}
+.binding .leaf article{scrollbar-width:none}
+.binding .leaf article::-webkit-scrollbar{display:none}
+.binding .seam.scrollable{pointer-events:auto;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.seam.scrollable:active{cursor:grabbing}
+.seam.scrollable:focus-visible{outline:1px solid #986436;outline-offset:-2px}
+.seam>*{pointer-events:none}
+.seam .silk{visibility:hidden;position:absolute;top:8px;left:50%;width:10px;margin-left:-5px;height:clamp(36px,7cqh,58px);filter:drop-shadow(0 1px 1px #431f0d77)}
+.seam.scrollable .silk{visibility:visible}
+.silk:before,.silk:after{content:"";position:absolute;inset:0}
+.silk:before{border-radius:2px 2px 0 0;clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 5px),0 100%);background:repeating-linear-gradient(12deg,#fff3bf16 0 .6px,transparent .8px 2px),linear-gradient(90deg,#60261c,#ae5136 19%,#883022 60%,#76271e 88%,#501a12)}
+.silk:after{height:4px;border-radius:2px 2px 1px 1px;background:linear-gradient(105deg,#91552a,#f3dba2 40%,#b97d3c 86%,#81491e);box-shadow:inset 0 1px #ffe7b0,0 1px 1px #37170688}
+.binding:has(.inMotion,.pageSample) .silk{visibility:hidden}
+@media(max-width:520px){.binding .seam{width:18px}.seam .silk{width:8px;margin-left:-4px}}
 .steps{position:relative}
 .steps .scrub{touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;cursor:ew-resize;min-height:37px;display:flex;flex-direction:column;align-items:stretch;justify-content:center}
 .scrub[aria-disabled=true]{cursor:default}

@@ -274,7 +274,7 @@ function bindPull(node, show, refresh) {
   };
   function start(e) {
     cancel();
-    if (e.target.closest("article")?.scrollTop > 0 || window.scrollY > 0 || e.touches.length !== 1 || e.target.closest("input,select,button,summary,video,textarea,.scrub") || window.getSelection()?.toString()) return;
+    if (e.target.closest("article")?.scrollTop > 0 || window.scrollY > 0 || e.touches.length !== 1 || e.target.closest("input,select,button,summary,video,textarea,.scrub,.seam") || window.getSelection()?.toString()) return;
     origin = e.touches[0];
   }
   function move(e) {
@@ -434,11 +434,84 @@ function PageSounds({ compact = false }) {
   return paperSound.available ? /* @__PURE__ */ React.createElement("button", { className: "soundSwitch", role: "switch", "aria-label": "Page sounds", "aria-checked": on, onClick: () => setOn(paperSound.toggle()) }, compact ? on ? "Sound on" : "Muted" : /* @__PURE__ */ React.createElement(React.Fragment, null, "Page sounds", /* @__PURE__ */ React.createElement("span", null, on ? "On" : "Off"))) : null;
 }
 const LinenSeam = React.memo(function LinenSeam2() {
-  return /* @__PURE__ */ React.createElement("div", { className: "seam", "aria-hidden": "true" }, /* @__PURE__ */ React.createElement("svg", { className: "hinge", width: "100%", height: "100%", viewBox: "0 0 28 720", preserveAspectRatio: "none" }, /* @__PURE__ */ React.createElement("defs", null, /* @__PURE__ */ React.createElement("linearGradient", { id: "foldShade" }, /* @__PURE__ */ React.createElement("stop", { stopColor: "#78502e", stopOpacity: ".23" }), /* @__PURE__ */ React.createElement("stop", { offset: ".23", stopColor: "#fff6d9", stopOpacity: ".25" }), /* @__PURE__ */ React.createElement("stop", { offset: ".43", stopColor: "#fffdf0", stopOpacity: ".42" }), /* @__PURE__ */ React.createElement("stop", { offset: ".54", stopColor: "#ac8759", stopOpacity: ".14" }), /* @__PURE__ */ React.createElement("stop", { offset: "1", stopColor: "#ab834e", stopOpacity: "0" })), /* @__PURE__ */ React.createElement("filter", { id: "foldFiber" }, /* @__PURE__ */ React.createElement("feTurbulence", { type: "fractalNoise", baseFrequency: ".7 .48", numOctaves: "3", seed: "7" }), /* @__PURE__ */ React.createElement("feColorMatrix", { type: "saturate", values: "0" })), /* @__PURE__ */ React.createElement("radialGradient", { id: "needle" }, /* @__PURE__ */ React.createElement("stop", { stopColor: "#432814" }), /* @__PURE__ */ React.createElement("stop", { offset: ".29", stopColor: "#72451e" }), /* @__PURE__ */ React.createElement("stop", { offset: ".52", stopColor: "#b79565", stopOpacity: ".8" }), /* @__PURE__ */ React.createElement("stop", { offset: "1", stopColor: "#d6be94", stopOpacity: "0" })), /* @__PURE__ */ React.createElement("linearGradient", { id: "flax", gradientUnits: "userSpaceOnUse", x1: "12.65", x2: "15.35", y1: "0", y2: "0" }, /* @__PURE__ */ React.createElement("stop", { stopColor: "#b08d61" }), /* @__PURE__ */ React.createElement("stop", { offset: ".27", stopColor: "#f2deaf" }), /* @__PURE__ */ React.createElement("stop", { offset: ".57", stopColor: "#fffef3" }), /* @__PURE__ */ React.createElement("stop", { offset: ".81", stopColor: "#f6e6c1" }), /* @__PURE__ */ React.createElement("stop", { offset: "1", stopColor: "#c4a377" })), /* @__PURE__ */ React.createElement("pattern", { id: "twist", patternUnits: "userSpaceOnUse", width: "5", height: "3.6" }, /* @__PURE__ */ React.createElement("path", { d: "M0 -2l5 4M0 1.6l5 4M0 5.2l5 4", stroke: "#966c3e", opacity: ".42", strokeWidth: ".65" }), /* @__PURE__ */ React.createElement("path", { d: "M0 -1l5 4M0 2.6l5 4", stroke: "#fffdf3", opacity: ".72", strokeWidth: ".65" })), /* @__PURE__ */ React.createElement("g", { id: "eye" }, /* @__PURE__ */ React.createElement("ellipse", { rx: "3.45", ry: "4.4", fill: "url(#needle)" }), /* @__PURE__ */ React.createElement("path", { d: "M-1.8 .65Q-1.6 -2.45 .3 -2.2T1.7 -.5", fill: "none", stroke: "#fffbed", strokeWidth: ".72", opacity: ".75" }), /* @__PURE__ */ React.createElement("path", { d: "M-1.4 .8Q-.3 -2.6 1.45 -.1", stroke: "#573722", opacity: ".82", strokeWidth: ".72", fill: "none" }))), /* @__PURE__ */ React.createElement("rect", { width: "28", height: "720", fill: "url(#foldShade)" }), /* @__PURE__ */ React.createElement("path", { d: "M14.3 0Q13.6 78 14.5 130T14 273T14.3 420T14 578T14.4 720", stroke: "#785537", strokeOpacity: ".14", strokeWidth: ".65", fill: "none" }), /* @__PURE__ */ React.createElement("rect", { width: "26", height: "720", filter: "url(#foldFiber)", opacity: ".14" })), /* @__PURE__ */ React.createElement("div", { className: "stitches" }, [0.28, -0.22, 0.13, -0.32, 0.18, -0.1, 0.24, -0.2, 0.1].map((bow, n) => {
+  return /* @__PURE__ */ React.createElement("div", { className: "seam", role: "scrollbar", "aria-label": "Reading position", "aria-controls": "reading-page", "aria-orientation": "vertical", "aria-valuemin": "0", "aria-valuemax": "100" }, /* @__PURE__ */ React.createElement("svg", { className: "hinge", width: "100%", height: "100%", viewBox: "0 0 28 720", preserveAspectRatio: "none" }, /* @__PURE__ */ React.createElement("defs", null, /* @__PURE__ */ React.createElement("linearGradient", { id: "foldShade" }, /* @__PURE__ */ React.createElement("stop", { stopColor: "#78502e", stopOpacity: ".23" }), /* @__PURE__ */ React.createElement("stop", { offset: ".23", stopColor: "#fff6d9", stopOpacity: ".25" }), /* @__PURE__ */ React.createElement("stop", { offset: ".43", stopColor: "#fffdf0", stopOpacity: ".42" }), /* @__PURE__ */ React.createElement("stop", { offset: ".54", stopColor: "#ac8759", stopOpacity: ".14" }), /* @__PURE__ */ React.createElement("stop", { offset: "1", stopColor: "#ab834e", stopOpacity: "0" })), /* @__PURE__ */ React.createElement("filter", { id: "foldFiber" }, /* @__PURE__ */ React.createElement("feTurbulence", { type: "fractalNoise", baseFrequency: ".7 .48", numOctaves: "3", seed: "7" }), /* @__PURE__ */ React.createElement("feColorMatrix", { type: "saturate", values: "0" })), /* @__PURE__ */ React.createElement("radialGradient", { id: "needle" }, /* @__PURE__ */ React.createElement("stop", { stopColor: "#432814" }), /* @__PURE__ */ React.createElement("stop", { offset: ".29", stopColor: "#72451e" }), /* @__PURE__ */ React.createElement("stop", { offset: ".52", stopColor: "#b79565", stopOpacity: ".8" }), /* @__PURE__ */ React.createElement("stop", { offset: "1", stopColor: "#d6be94", stopOpacity: "0" })), /* @__PURE__ */ React.createElement("linearGradient", { id: "flax", gradientUnits: "userSpaceOnUse", x1: "12.65", x2: "15.35", y1: "0", y2: "0" }, /* @__PURE__ */ React.createElement("stop", { stopColor: "#b08d61" }), /* @__PURE__ */ React.createElement("stop", { offset: ".27", stopColor: "#f2deaf" }), /* @__PURE__ */ React.createElement("stop", { offset: ".57", stopColor: "#fffef3" }), /* @__PURE__ */ React.createElement("stop", { offset: ".81", stopColor: "#f6e6c1" }), /* @__PURE__ */ React.createElement("stop", { offset: "1", stopColor: "#c4a377" })), /* @__PURE__ */ React.createElement("pattern", { id: "twist", patternUnits: "userSpaceOnUse", width: "5", height: "3.6" }, /* @__PURE__ */ React.createElement("path", { d: "M0 -2l5 4M0 1.6l5 4M0 5.2l5 4", stroke: "#966c3e", opacity: ".42", strokeWidth: ".65" }), /* @__PURE__ */ React.createElement("path", { d: "M0 -1l5 4M0 2.6l5 4", stroke: "#fffdf3", opacity: ".72", strokeWidth: ".65" })), /* @__PURE__ */ React.createElement("g", { id: "eye" }, /* @__PURE__ */ React.createElement("ellipse", { rx: "3.45", ry: "4.4", fill: "url(#needle)" }), /* @__PURE__ */ React.createElement("path", { d: "M-1.8 .65Q-1.6 -2.45 .3 -2.2T1.7 -.5", fill: "none", stroke: "#fffbed", strokeWidth: ".72", opacity: ".75" }), /* @__PURE__ */ React.createElement("path", { d: "M-1.4 .8Q-.3 -2.6 1.45 -.1", stroke: "#573722", opacity: ".82", strokeWidth: ".72", fill: "none" }))), /* @__PURE__ */ React.createElement("rect", { width: "28", height: "720", fill: "url(#foldShade)" }), /* @__PURE__ */ React.createElement("path", { d: "M14.3 0Q13.6 78 14.5 130T14 273T14.3 420T14 578T14.4 720", stroke: "#785537", strokeOpacity: ".14", strokeWidth: ".65", fill: "none" }), /* @__PURE__ */ React.createElement("rect", { width: "26", height: "720", filter: "url(#foldFiber)", opacity: ".14" })), /* @__PURE__ */ React.createElement("div", { className: "stitches" }, Array(11).fill(0.12).map((bow, n) => {
     const d = "M14 20 C" + (13.4 + bow) + " 23 " + (14 + bow * 3) + " 54 14 80";
     return /* @__PURE__ */ React.createElement("svg", { key: n, viewBox: "0 0 28 100", preserveAspectRatio: "none" }, /* @__PURE__ */ React.createElement("use", { href: "#eye", x: "14", y: "20" }), /* @__PURE__ */ React.createElement("use", { href: "#eye", transform: "translate(14 80) scale(1 -1)" }), /* @__PURE__ */ React.createElement("g", { fill: "none", strokeLinecap: "round" }, /* @__PURE__ */ React.createElement("path", { d, stroke: "#784b21", strokeOpacity: ".12", strokeWidth: "4.5", transform: "translate(-.65 .55)" }), /* @__PURE__ */ React.createElement("path", { d, stroke: "#603811", strokeOpacity: ".32", strokeWidth: "3", transform: "translate(-.44 .35)" }), /* @__PURE__ */ React.createElement("path", { d, stroke: "url(#flax)", strokeWidth: "2.3" }), /* @__PURE__ */ React.createElement("path", { d, stroke: "url(#twist)", strokeWidth: "2" })));
-  })));
+  })), /* @__PURE__ */ React.createElement("i", { className: "silk" }));
 });
+function bindSeam(rail, page) {
+  const seam = rail.parentElement.querySelector(".seam");
+  const thread = seam.querySelector(".stitches"), tab = seam.querySelector(".silk");
+  let range = 0, travel = 0, pitch = 0, drag = null;
+  const clamp = (x) => Math.max(0, Math.min(1, x));
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  function draw() {
+    const ratio = range ? clamp(page.scrollTop / range) : 0;
+    const shift = reduced.matches ? 0 : Math.max(0, page.scrollTop) % pitch;
+    thread.style.transform = "translate3d(0," + -shift + "px,0)";
+    tab.style.transform = "translate3d(0," + ratio * travel + "px,0)";
+    seam.setAttribute("aria-valuenow", Math.round(ratio * 100));
+  }
+  function measure() {
+    range = Math.max(0, page.scrollHeight - page.clientHeight);
+    pitch = thread.firstElementChild.getBoundingClientRect().height || 92;
+    travel = Math.max(1, seam.clientHeight - tab.offsetHeight - 16);
+    seam.classList.toggle("scrollable", range > 0);
+    seam.tabIndex = range ? 0 : -1;
+    seam.setAttribute("aria-hidden", String(!range));
+    draw();
+  }
+  function start(e) {
+    if (!range || !e.isPrimary || e.button !== 0 || rail.classList.contains("inMotion")) return;
+    const box = tab.getBoundingClientRect();
+    const center = box.top + box.height / 2;
+    const grab = Math.abs(e.clientY - center) <= box.height / 2 + 6;
+    drag = { x: e.clientX, y: e.clientY, id: e.pointerId, origin: grab ? center : e.clientY, top: seam.getBoundingClientRect().top + 8 + box.height / 2 };
+    seam.setPointerCapture(e.pointerId);
+  }
+  function move(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.active) {
+      if (Math.hypot(dx, dy) < 7) return;
+      if (Math.abs(dy) <= Math.abs(dx) * 0.88) {
+        drag = null;
+        return;
+      }
+      drag.active = true;
+    }
+    page.scrollTop = range * clamp((drag.origin + dy - drag.top) / travel);
+  }
+  function end(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (e.type === "pointerup" && !drag.active) page.scrollTo({ top: range * clamp((drag.origin - drag.top) / travel), behavior: reduced.matches ? "instant" : "smooth" });
+    drag = null;
+  }
+  function wheel(e) {
+    if (e.ctrlKey || !e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    e.preventDefault();
+    page.scrollTop += e.deltaY * (e.deltaMode === 1 ? 20 : e.deltaMode === 2 ? page.clientHeight : 1);
+  }
+  function key(e) {
+    const step = page.clientHeight * 0.85;
+    const delta = { Home: -range, End: range, PageUp: -step, PageDown: step, ArrowUp: -64, ArrowDown: 64 }[e.key];
+    if (delta == null) return;
+    e.preventDefault();
+    page.scrollTop += delta;
+  }
+  page.id = "reading-page";
+  const events = [[page, "scroll", draw], [seam, "pointerdown", start], [seam, "pointermove", move], [seam, "pointerup", end], [seam, "pointercancel", end], [seam, "lostpointercapture", end], [seam, "wheel", wheel, { passive: false }], [seam, "keydown", key]];
+  for (const [node, ...args] of events) node.addEventListener(...args);
+  const observer = new ResizeObserver(measure);
+  observer.observe(page);
+  for (const child of page.children) observer.observe(child);
+  measure();
+  return () => {
+    observer.disconnect();
+    page.removeAttribute("id");
+    for (const [node, ...args] of events) node.removeEventListener(...args);
+  };
+}
 function Grain() {
   return /* @__PURE__ */ React.createElement("svg", { "aria-hidden": "true", className: "grain", width: "100%", height: "100%" }, /* @__PURE__ */ React.createElement("filter", { id: "grain" }, /* @__PURE__ */ React.createElement("feTurbulence", { type: "fractalNoise", baseFrequency: ".79", numOctaves: "3", stitchTiles: "stitch" })), /* @__PURE__ */ React.createElement("rect", { width: "100%", height: "100%", filter: "url(#grain)" }));
 }
@@ -882,6 +955,7 @@ function Deck({ list, filters, render, exitIssue }) {
     if (!el.children[i]?.querySelector("article")) return;
     const page = el.children[i].querySelector("article");
     page.scrollTop = offsets.current.get(list[i].url) || 0;
+    const detachSeam = bindSeam(el, page);
     save(i);
     let frame;
     const store = () => {
@@ -892,6 +966,7 @@ function Deck({ list, filters, render, exitIssue }) {
     const leave = () => save(i);
     window.addEventListener("pagehide", leave);
     return () => {
+      detachSeam();
       clearTimeout(frame);
       if (page.isConnected) offsets.current.set(list[i].url, page.scrollTop);
       page.removeEventListener("scroll", store);
