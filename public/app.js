@@ -393,7 +393,7 @@ const paperSound = (() => {
       enabled = false;
     }
   }
-  function play(kind) {
+  function play(kind, level = 1) {
     if (!enabled || !master || document.hidden || ctx.state !== "running") return;
     try {
       const key = kind + Math.floor(Math.random() * 4);
@@ -406,7 +406,7 @@ const paperSound = (() => {
       const source = ctx.createBufferSource(), volume = ctx.createGain();
       source.buffer = buffers.get(key);
       source.playbackRate.value = 0.93 + Math.random() * 0.15;
-      volume.gain.value = { turn: 0.44, flutter: 0.22, land: 0.27, cover: 0.42 }[kind] * (0.9 + Math.random() * 0.16);
+      volume.gain.value = level * { turn: 0.44, flutter: 0.22, land: 0.27, cover: 0.42 }[kind] * (0.9 + Math.random() * 0.16);
       source.connect(volume);
       volume.connect(master);
       source.onended = () => {
@@ -587,24 +587,30 @@ function bendSheet({ grip, w, h, mask, face, flap, ridge }, p, fold = 1) {
   flap.style.opacity = Math.min(1, lift * 10);
 }
 function advanceStack(stack, target, ms, sound) {
+  if (ms > 12) {
+    let moved = false;
+    const steps = Math.ceil(ms / 12);
+    for (let i = 0; i < steps; i++) moved = advanceStack(stack, target, ms / steps, sound) || moved;
+    return moved;
+  }
   const pages = stack.pages;
   const first = pages[0].n, last = pages[pages.length - 1].n;
   const gap = Math.max(target - last, first - target, 0);
-  const interval = gap > 10 ? 62 : gap > 3 ? 74 : 94;
+  const interval = stack.interval = Math.min(stack.interval ?? 94, Math.max(21, 115 / Math.sqrt(gap || 1)));
+  const step = ms / Math.min(380, Math.max(120, interval * 5.3));
   let changed = false;
-  stack.elapsed += ms;
+  stack.elapsed = Math.min(interval, stack.elapsed) + ms;
   if (gap && stack.elapsed >= interval && pages.length < 8) {
     stack.stride = Math.max(stack.stride || 1, Math.ceil(gap / 48));
     const stride = Math.min(gap, stack.stride);
     if (target > last) pages.push({ n: last + stride, p: 0 });
     else pages.unshift({ n: first - stride, p: 1 });
-    sound?.("flutter");
-    stack.elapsed = 0;
+    sound?.("flutter", Math.min(1, Math.sqrt(interval / 62)));
+    stack.elapsed -= interval;
     changed = true;
   }
   for (let i = 0; i < pages.length - 1; i++) {
     const page = pages[i];
-    const step = ms / 380;
     page.p = Math.max(0, Math.min(1, page.p + (target > page.n ? step : -step)));
   }
   while (pages.length > 1 && pages[0].p === 1) {
