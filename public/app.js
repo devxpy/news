@@ -232,7 +232,7 @@ function bindPull(node, show, refresh) {
   };
   function start(e) {
     cancel();
-    if (e.target.closest("article")?.scrollTop > 0 || window.scrollY > 0 || e.touches.length !== 1 || e.target.closest("input,select,button,summary,video,textarea") || window.getSelection()?.toString()) return;
+    if (e.target.closest("article")?.scrollTop > 0 || window.scrollY > 0 || e.touches.length !== 1 || e.target.closest("input,select,button,summary,video,textarea,.scrub") || window.getSelection()?.toString()) return;
     origin = e.touches[0];
   }
   function move(e) {
@@ -307,6 +307,109 @@ const LinenSeam = React.memo(function LinenSeam2() {
 });
 function Grain() {
   return /* @__PURE__ */ React.createElement("svg", { "aria-hidden": "true", className: "grain", width: "100%", height: "100%" }, /* @__PURE__ */ React.createElement("filter", { id: "grain" }, /* @__PURE__ */ React.createElement("feTurbulence", { type: "fractalNoise", baseFrequency: ".79", numOctaves: "3", stitchTiles: "stitch" })), /* @__PURE__ */ React.createElement("rect", { width: "100%", height: "100%", filter: "url(#grain)" }));
+}
+function bindScrub(node, count, current, preview, commit) {
+  let hold = null, timer = 0, frame = 0;
+  const last = count - 1;
+  function stop(accept) {
+    if (!hold) return;
+    const { id, active, index } = hold;
+    hold = null;
+    clearTimeout(timer);
+    cancelAnimationFrame(frame);
+    frame = 0;
+    if (node.hasPointerCapture(id)) node.releasePointerCapture(id);
+    if (active) {
+      preview(null);
+      if (accept && index !== current) commit(index);
+    }
+  }
+  function activate() {
+    if (!hold) return;
+    const bounds = node.parentElement.getBoundingClientRect();
+    hold.left = bounds.left + 16;
+    hold.span = Math.max(1, bounds.width - 32);
+    hold.active = true;
+    preview(current);
+  }
+  function start(e) {
+    if (!last || hold || !e.isPrimary || e.button !== 0 || node.closest("main")?.querySelector(".inMotion,.leaving,.contentsPanel")) return;
+    node.setPointerCapture(e.pointerId);
+    hold = { id: e.pointerId, x: e.clientX, y: e.clientY, index: current, active: false };
+    timer = setTimeout(activate, 320);
+  }
+  function move(e) {
+    const h = hold;
+    if (!h || h.id !== e.pointerId) return;
+    const dx = Math.abs(e.clientX - h.x);
+    if (!h.active) {
+      if (Math.abs(e.clientY - h.y) > 12 && dx < 8) return stop(false);
+      if (dx < 7) return;
+      clearTimeout(timer);
+      activate();
+    }
+    if (!h.moved && dx < 3) return;
+    h.moved = true;
+    const n = Math.max(0, Math.min(last, Math.round((e.clientX - h.left) * last / h.span)));
+    if (n === h.index) return;
+    h.index = n;
+    if (!frame) frame = requestAnimationFrame(() => {
+      frame = 0;
+      if (hold === h) preview(h.index);
+    });
+  }
+  function end(e) {
+    if (hold?.id !== e.pointerId) return;
+    if (e.type === "pointerup" && hold.active) move(e);
+    stop(e.type === "pointerup");
+  }
+  const cancel = () => stop(false);
+  const menu = (e) => e.preventDefault();
+  function key(e) {
+    if (e.key === "Escape") return cancel();
+    if (e.target !== node || hold) return;
+    const jump = { Home: 0, End: last, ArrowRight: current + 1, ArrowLeft: current - 1, ArrowUp: current + 1, ArrowDown: current - 1, PageUp: current + 10, PageDown: current - 10 }[e.key];
+    if (jump !== void 0) {
+      e.preventDefault();
+      commit(Math.max(0, Math.min(last, jump)));
+    }
+  }
+  const handlers = [[node, "pointerdown", start], [node, "pointermove", move], [node, "pointerup", end], [node, "pointercancel", end], [node, "lostpointercapture", end], [node, "contextmenu", menu], [window, "blur", cancel], [window, "resize", cancel], [window, "keydown", key, true]];
+  for (const [target, ...args] of handlers) target.addEventListener(...args);
+  return () => {
+    for (const [target, ...args] of handlers) target.removeEventListener(...args);
+    cancel();
+  };
+}
+function PageScrubber({ list, current, rail, render, commit }) {
+  const node = useRef(null);
+  const [preview, setPreview] = state(null);
+  const n = preview ?? current, active = preview !== null;
+  React.useLayoutEffect(() => bindScrub(node.current, list.length, current, setPreview, commit), [list, current, commit]);
+  const label = "Page " + fmt(n + 1) + " of " + fmt(list.length);
+  const percent = active ? n / Math.max(1, list.length - 1) : (n + 1) / list.length;
+  return /* @__PURE__ */ React.createElement(
+    "div",
+    {
+      className: "scrub" + (active ? " scrubbing" : ""),
+      ref: node,
+      role: "slider",
+      "aria-label": "Issue page",
+      tabIndex: list.length > 1 ? 0 : -1,
+      "aria-valuetext": label,
+      "aria-valuenow": n + 1,
+      "aria-valuemin": 1,
+      "aria-valuemax": list.length,
+      "aria-disabled": list.length === 1,
+      title: list.length > 1 ? "Hold and slide to browse pages" : label
+    },
+    /* @__PURE__ */ React.createElement("span", { className: "pageNumber" }, label),
+    /* @__PURE__ */ React.createElement("div", { className: "meter" }, /* @__PURE__ */ React.createElement("div", { style: { width: percent * 100 + "%" } })),
+    active && rail.current && n !== current && ReactDOM.createPortal(
+      /* @__PURE__ */ React.createElement("div", { className: "pageSample", inert: "", "aria-hidden": "true" }, /* @__PURE__ */ React.createElement("div", { className: "leaf" }, render(list[n])), /* @__PURE__ */ React.createElement("div", { className: "flick", key: n })),
+      rail.current.parentElement
+    )
+  );
 }
 function bindTurn(el, index, commit, offset, exitIssue) {
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
@@ -540,7 +643,7 @@ function Deck({ list, filters, render, exitIssue }) {
   }
   useEffect(() => {
     const keydown = (e) => {
-      if (document.querySelector(".contentsPanel") || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || e.target.closest("input,select,textarea,[contenteditable=true],.menu")) return;
+      if (document.querySelector(".contentsPanel,.scrubbing") || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || e.target.closest("input,select,textarea,[contenteditable=true],.menu")) return;
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         const page = rail.current?.children[i]?.querySelector("article");
         if (!page) return;
@@ -566,7 +669,7 @@ function Deck({ list, filters, render, exitIssue }) {
       inert: n !== i ? "" : void 0
     },
     Math.abs(n - i) <= 2 && /* @__PURE__ */ React.createElement("div", { className: "mask" }, /* @__PURE__ */ React.createElement("div", { className: "leaf" }, render(p)), /* @__PURE__ */ React.createElement("div", { className: "reverse" }), /* @__PURE__ */ React.createElement("div", { className: "ridge" }))
-  ))), /* @__PURE__ */ React.createElement(LinenSeam, null)), /* @__PURE__ */ React.createElement("div", { role: "navigation", className: "steps", "aria-label": "Post navigation" }, /* @__PURE__ */ React.createElement("button", { disabled: !i, "aria-label": "Previous post", onClick: () => go(-1) }, "\u2190"), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("span", { "aria-live": "polite" }, "Page ", fmt(i + 1), " of ", fmt(list.length)), /* @__PURE__ */ React.createElement("div", { className: "meter" }, /* @__PURE__ */ React.createElement("div", { style: { width: (i + 1) * 100 / list.length + "%" } }))), /* @__PURE__ */ React.createElement("button", { disabled: i === list.length - 1, "aria-label": "Next post", onClick: () => go(1) }, "\u2192")));
+  ))), /* @__PURE__ */ React.createElement(LinenSeam, null)), /* @__PURE__ */ React.createElement("div", { role: "navigation", className: "steps", "aria-label": "Post navigation" }, /* @__PURE__ */ React.createElement("button", { disabled: !i, "aria-label": "Previous post", onClick: () => go(-1) }, "\u2190"), /* @__PURE__ */ React.createElement(PageScrubber, { list, current: i, rail, render, commit: setActive }), /* @__PURE__ */ React.createElement("button", { disabled: i === list.length - 1, "aria-label": "Next post", onClick: () => go(1) }, "\u2192")));
 }
 function CoverArt({ variant, serial }) {
   const ink = "#202621", paper = "#f6eacb";
