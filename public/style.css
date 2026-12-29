@@ -51,3 +51,11 @@ html,body{overscroll-behavior-y:none}
 .pull .spinning{animation:pullspin .8s linear infinite}
 @keyframes pullspin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.pull,.pull span{transition:none}.pull .spinning{animation:none}}
+header>button.snapSwitch:last-of-type{flex:none;gap:6px;padding:0 12px;font-size:13px;font-weight:500;color:#969fa7}
+.snapSwitch span{background:#40464e;width:26px;height:15px;border-radius:12px;padding:3px}
+.snapSwitch span:after{display:block;content:"";width:9px;height:9px;border-radius:50%;background:#fff}
+header>button.snapSwitch[aria-pressed=true]:last-of-type{color:#67bdff}
+.snapSwitch[aria-pressed=true] span{background:#178dda}
+.snapSwitch[aria-pressed=true] span:after{transform:translateX(11px)}
+.snapping article:last-of-type{min-height:calc(100dvh - 170px)}
+@media(max-width:490px){header>button:not(.snapSwitch){padding:0 2px;font-size:13px;line-height:15px}header>button.snapSwitch:last-of-type{padding:0 6px;font-size:12px;gap:3px}header .active:after{width:70%}}

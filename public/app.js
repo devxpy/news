@@ -123,7 +123,7 @@ function useReadingPosition(list, filters, limit, setLimit) {
       const edge = document.querySelector("header").getBoundingClientRect().bottom;
       while (start < end) {
         const mid = start + end >> 1;
-        if (cards[mid].getBoundingClientRect().bottom <= edge) start = mid + 1;
+        if (cards[mid].getBoundingClientRect().bottom <= edge + 1) start = mid + 1;
         else end = mid;
       }
       if (!list[start]) return;
@@ -291,6 +291,124 @@ function PullRefresh({ onRefresh }) {
   return /* @__PURE__ */ React.createElement("div", { ref: marker, className: "pull", role: "status", style: { height: busy ? 48 : distance * 0.52, transition: distance ? "none" : void 0 } }, (distance > 0 || busy) && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("span", { "aria-hidden": "true", className: busy ? "spinning" : "", style: { transform: ready ? "rotate(180deg)" : "none" } }, busy ? "\u21BB" : "\u2193"), busy ? "Refreshing\u2026" : ready ? "Release to refresh" : "Pull to refresh"));
 }
 const initialData = data;
+function snapDestination(boxes, edge, height, dir) {
+  const i = boxes.findIndex((r2) => r2.bottom > edge + 2);
+  if (i < 0) return 0;
+  const r = boxes[i], room = height - edge, step = Math.max(1, room * 0.84);
+  if (dir > 0) {
+    if (r.bottom > height + 2) return Math.min(step, r.bottom - height);
+    return i + 1 < boxes.length ? r.bottom - edge : 0;
+  }
+  if (r.top < edge - 2) return Math.max(-step, r.top - edge);
+  if (i === 0) return -scrollY;
+  return Math.max(boxes[i - 1].top - edge, -room);
+}
+function bindSnap(main) {
+  let last = -Infinity, sum = 0, locked = false, drag = null;
+  const ignore = (e) => e.target.closest?.("input,textarea,select,[contenteditable=true],video,.menu") || e.ctrlKey || e.metaKey || e.altKey;
+  const moveTo = (y) => window.scrollTo({ top: Math.max(0, y), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+  function destination(dir) {
+    const cards = main.getElementsByTagName("article");
+    if (!cards.length) return scrollY;
+    const edge = main.querySelector("header").getBoundingClientRect().bottom;
+    let lo = 0, hi = cards.length - 1;
+    while (lo < hi) {
+      const m = lo + hi >> 1;
+      if (cards[m].getBoundingClientRect().bottom <= edge + 2) lo = m + 1;
+      else hi = m;
+    }
+    const boxes = [];
+    for (let i = Math.max(0, lo - 1); i <= Math.min(lo + 1, cards.length - 1); i++) boxes.push(cards[i].getBoundingClientRect());
+    return scrollY + snapDestination(boxes, edge, innerHeight, dir);
+  }
+  function wheel(e) {
+    if (ignore(e) || e.shiftKey || !e.cancelable || Math.abs(e.deltaX) >= Math.abs(e.deltaY) || !main.querySelector("article")) return;
+    e.preventDefault();
+    const now = performance.now();
+    const delta = e.deltaY * (e.deltaMode ? 36 : 1);
+    if (now - last > 155 || Math.sign(delta) !== Math.sign(sum) && Math.abs(delta) > 5) {
+      locked = false;
+      sum = 0;
+    }
+    last = now;
+    if (locked) return;
+    sum += delta;
+    if (Math.abs(sum) >= 18) {
+      locked = true;
+      moveTo(destination(Math.sign(sum)));
+    }
+  }
+  function key(e) {
+    if (ignore(e) || e.shiftKey || e.defaultPrevented || !["j", "k", "ArrowDown", "ArrowUp"].includes(e.key)) return;
+    e.preventDefault();
+    if (!e.repeat) moveTo(destination(e.key === "j" || e.key === "ArrowDown" ? 1 : -1));
+  }
+  function start(e) {
+    drag = null;
+    if (ignore(e) || e.touches.length !== 1 || window.getSelection()?.toString()) return;
+    const t = e.touches[0];
+    drag = { x: t.clientX, y: t.clientY, origin: scrollY, time: performance.now() };
+  }
+  function move(e) {
+    if (!drag) return;
+    if (!e.cancelable || e.touches.length !== 1) {
+      drag = null;
+      return;
+    }
+    const t = e.touches[0], dy = drag.y - t.clientY;
+    if (!drag.dir) {
+      if (Math.abs(t.clientX - drag.x) > Math.abs(dy) || dy < 0 && drag.origin <= 0) {
+        drag = null;
+        return;
+      }
+      if (!dy) return;
+      drag.dir = Math.sign(dy);
+      drag.target = destination(drag.dir);
+    }
+    e.preventDefault();
+    drag.travel = Math.max(0, dy * drag.dir);
+    window.scrollTo(0, drag.origin + drag.dir * Math.min(drag.travel, Math.abs(drag.target - drag.origin)));
+  }
+  function end(e) {
+    if (drag?.dir) {
+      const enough = drag.travel >= (performance.now() - drag.time < 300 ? 22 : 55);
+      moveTo(e.type === "touchend" && enough ? drag.target : drag.origin);
+    }
+    drag = null;
+  }
+  const handlers = { touchstart: start, touchmove: move, touchend: end, touchcancel: end };
+  for (const [name, fn] of Object.entries(handlers)) main.addEventListener(name, fn, { passive: name !== "touchmove" });
+  window.addEventListener("wheel", wheel, { passive: false });
+  window.addEventListener("keydown", key);
+  return () => {
+    for (const [name, fn] of Object.entries(handlers)) main.removeEventListener(name, fn);
+    window.removeEventListener("wheel", wheel);
+    window.removeEventListener("keydown", key);
+  };
+}
+function SnapSwitch() {
+  const [on, toggle] = state(() => {
+    try {
+      return localStorage.getItem("postSnap") !== "off";
+    } catch {
+      return true;
+    }
+  });
+  const button = useRef(null);
+  React.useLayoutEffect(() => {
+    const main = button.current.closest("main");
+    main.classList.toggle("snapping", on);
+    if (on) return bindSnap(main);
+  }, [on]);
+  const change = () => {
+    toggle(!on);
+    try {
+      localStorage.setItem("postSnap", on ? "off" : "on");
+    } catch {
+    }
+  };
+  return /* @__PURE__ */ React.createElement("button", { ref: button, className: "snapSwitch", "aria-pressed": on, title: on ? "Switch to free scrolling" : "Snap to posts (J / K)", onClick: change }, "Snap", /* @__PURE__ */ React.createElement("span", { "aria-hidden": "true" }));
+}
 function App() {
   const [data2, setData] = state(initialData);
   const searchable = React.useMemo(() => searchIndex(data2), [data2]);
@@ -389,7 +507,7 @@ function App() {
     setDay(e.target.value);
     reset();
   } }, dates.map((d) => /* @__PURE__ */ React.createElement("option", { value: d, key: d }, d === today ? "Today" : dateName(d))));
-  return /* @__PURE__ */ React.createElement("div", { className: "shell" }, /* @__PURE__ */ React.createElement("main", null, /* @__PURE__ */ React.createElement("header", null, ["Tech updates", "All posts", "Bookmarks"].map((t) => /* @__PURE__ */ React.createElement("button", { key: t, "aria-pressed": view === t, className: view === t ? "active" : "", onClick: () => select(t) }, t))), /* @__PURE__ */ React.createElement(PullRefresh, { onRefresh: refresh }), /* @__PURE__ */ React.createElement("div", { className: "compact" }, search), /* @__PURE__ */ React.createElement("div", { className: "summary" }, /* @__PURE__ */ React.createElement("span", { "aria-live": "polite" }, fmt(list.length), " ", list.length === 1 ? "post" : "posts"), /* @__PURE__ */ React.createElement("select", { "aria-label": "Content", value: type, onChange: (e) => {
+  return /* @__PURE__ */ React.createElement("div", { className: "shell" }, /* @__PURE__ */ React.createElement("main", null, /* @__PURE__ */ React.createElement("header", null, ["Tech updates", "All posts", "Bookmarks"].map((t) => /* @__PURE__ */ React.createElement("button", { key: t, "aria-pressed": view === t, className: view === t ? "active" : "", onClick: () => select(t) }, t)), /* @__PURE__ */ React.createElement(SnapSwitch, null)), /* @__PURE__ */ React.createElement(PullRefresh, { onRefresh: refresh }), /* @__PURE__ */ React.createElement("div", { className: "compact" }, search), /* @__PURE__ */ React.createElement("div", { className: "summary" }, /* @__PURE__ */ React.createElement("span", { "aria-live": "polite" }, fmt(list.length), " ", list.length === 1 ? "post" : "posts"), /* @__PURE__ */ React.createElement("select", { "aria-label": "Content", value: type, onChange: (e) => {
     setType(e.target.value);
     reset();
   } }, /* @__PURE__ */ React.createElement("option", { value: "" }, "All types"), /* @__PURE__ */ React.createElement("option", { value: "papers" }, "Papers"), /* @__PURE__ */ React.createElement("option", { value: "summaries" }, "Summaries")), tech && /* @__PURE__ */ React.createElement("select", { className: "compact", "aria-label": "Topic", value: topic, onChange: (e) => pick(e.target.value) }, topics.map((t) => /* @__PURE__ */ React.createElement("option", { key: t }, t))), chooseDate), list.slice(0, limit).map((p) => /* @__PURE__ */ React.createElement(Card, { key: p.url, p, copy, bookmark, marked: saved.includes(p.url) })), /* @__PURE__ */ React.createElement("div", { ref: bottom, className: "end" }, !list.length ? view === "Bookmarks" && !saved.length ? "Bookmark a post to save it here." : "No matching posts for this date" : limit >= list.length ? "End of archive" : "Loading\u2026", !list.length && (query || type || day !== today || topic !== topics[0]) && /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("button", { className: "blue", onClick: clear }, "Clear filters")))), /* @__PURE__ */ React.createElement("aside", null, search, /* @__PURE__ */ React.createElement("section", { className: "topics" }, /* @__PURE__ */ React.createElement("h2", null, tech ? "Topics" : "Archive"), tech ? topics.map((t) => /* @__PURE__ */ React.createElement("button", { key: t, "aria-pressed": topic === t, onClick: () => pick(t) }, t, /* @__PURE__ */ React.createElement("span", null, fmt(t === topics[0] ? base.length : base.filter((p) => p.topics.includes(t)).length)))) : /* @__PURE__ */ React.createElement("p", null, view === "Bookmarks" ? "Bookmarks are saved in this browser." : "All " + fmt(data2.length) + " archived posts, including " + fmt(data2.filter((p) => p.older).length) + " older posts.")), /* @__PURE__ */ React.createElement("footer", null, "Dates shown in your local time", /* @__PURE__ */ React.createElement("br", null), tech ? "Tech updates focuses on releases, research and engineering news. Promotions and testimonials stay in All posts. " : "Post links open on X.")), toast && /* @__PURE__ */ React.createElement("div", { className: "toast" }, toast));
