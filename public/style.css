@@ -241,3 +241,18 @@ body:has(.stand){background:radial-gradient(ellipse at 50% 20%,#52372a80,transpa
 @media(prefers-reduced-motion:reduce){.turning .reverse,.turning .ridge{display:none}}
 @media(max-width:520px){.binding{margin-inline:4px 6px}}
 @media(any-pointer:coarse){.grain{display:none}}
+@media(any-pointer:fine){
+ /* Keep the hit areas inside the article so the wheel still scrolls it. */
+ .deck .slide[aria-current=true]:not(:first-child) article:before,
+ .deck .slide[aria-current=true]:not(:last-child) article:after{
+  content:"";position:absolute;top:0;bottom:0;cursor:grab;user-select:none
+ }
+ .deck .slide article:before{left:0;width:32px}
+ .deck .slide article:after{right:0;width:24px}
+ .paperLayer.base{pointer-events:auto;cursor:grab}
+ .binding:has(.inMotion) .paperLayer,.deck.inMotion,.deck.inMotion *{cursor:grabbing}
+}
+@media(max-width:520px){
+ .deck .slide article:before{width:18px}
+ .deck .slide article:after{width:12px}
+}

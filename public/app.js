@@ -439,7 +439,8 @@ function bindTurn(el, index, commit, offset) {
   const resize = () => {
     if (turn && Math.abs(el.getBoundingClientRect().width - turn.w) > 1) cancel();
   };
-  const events = [[el, "pointerdown", reset, true], [el, "pointerdown", down], [window, "pointermove", move], [window, "pointerup", up], [window, "pointercancel", up], [el, "dragstart", prevent], [el, "click", click, true], [el, "wheel", wheel, { passive: false }], [window, "resize", resize], [window, "blur", cancel], [window, "orientationchange", cancel]];
+  const binding = el.parentElement || el;
+  const events = [[binding, "pointerdown", reset, true], [binding, "pointerdown", down], [window, "pointermove", move], [window, "pointerup", up], [window, "pointercancel", up], [el, "dragstart", prevent], [el, "click", click, true], [el, "wheel", wheel, { passive: false }], [window, "resize", resize], [window, "blur", cancel], [window, "orientationchange", cancel]];
   for (const [target, ...args] of events) target.addEventListener(...args);
   return { go, dispose() {
     clear();
