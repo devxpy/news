@@ -112,7 +112,17 @@ function InlineClip({ post, poster, width }) {
     if (!el.closest(".slide:not([aria-current=true])")) el.play().catch(() => setBusy(false));
     return () => el.pause();
   }, [src]);
-  return /* @__PURE__ */ React.createElement("div", { className: "clip", ref: slot, style: { width: width || "100%" }, onClick: (e) => e.stopPropagation() }, /* @__PURE__ */ React.createElement("img", { loading: "lazy", src: poster, alt: "" }), src ? /* @__PURE__ */ React.createElement(MovieFrame, { player }, /* @__PURE__ */ React.createElement(
+  return /* @__PURE__ */ React.createElement("div", { className: "clip", ref: slot, style: { width: width || "100%" }, onClick: (e) => e.stopPropagation() }, /* @__PURE__ */ React.createElement(
+    "img",
+    {
+      loading: "lazy",
+      src: poster,
+      alt: "",
+      draggable: false,
+      style: { cursor: busy ? "progress" : "pointer" },
+      onClick: !src && !busy && !failed ? start : void 0
+    }
+  ), src ? /* @__PURE__ */ React.createElement(MovieFrame, { player }, /* @__PURE__ */ React.createElement(
     "video",
     {
       ref: player,
@@ -250,10 +260,13 @@ function MovieFrame({ player, children }) {
       }
     },
     /* @__PURE__ */ React.createElement("div", { className: "movieScreen", onClick: (e) => {
-      if (custom && e.target === player.current) {
-        if (hidden) reveal();
-        else if (!player.current.paused) hide(true);
-      }
+      const video = player.current;
+      if (!custom || e.target !== video) return;
+      if (video.paused) {
+        reveal();
+        video.play().catch(reveal);
+      } else if (hidden) reveal();
+      else hide(true);
     } }, children, custom && /* @__PURE__ */ React.createElement(WideControls, { player, expanded: full, expand, flip: () => turn((r) => !r), reveal }))
   );
 }
