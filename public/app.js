@@ -83,7 +83,7 @@ const filterKey = ({ day, view, topic, type, query }) => JSON.stringify([day, vi
 function readPosition() {
   const p = historyEntries()[0];
   if (!p || p.visited !== localDay()) return {};
-  if (p.day !== localDay() && !data.some((r) => localDay(new Date(r.utc)) === p.day && (p.view !== "Tech updates" || !r.older))) return {};
+  if (p.day !== localDay() && !data.some((r) => localDay(new Date(r.utc)) === p.day)) return {};
   return p;
 }
 function useReadingPosition(list, filters, limit, setLimit, cardsMode) {
@@ -222,6 +222,7 @@ function TimeStamp({ utc }) {
   return /* @__PURE__ */ React.createElement("time", { dateTime: utc, title: d.toLocaleString() }, timeLabel(d, now));
 }
 function bindPull(node, show, refresh) {
+  const passive = !!node.classList?.contains("cardMode");
   let origin = null, dragging = false, distance = 0;
   const cancel = () => {
     origin = null;
@@ -236,7 +237,7 @@ function bindPull(node, show, refresh) {
   }
   function move(e) {
     if (!origin) return;
-    if (window.scrollY > 0 || e.touches.length !== 1 || !e.cancelable) return cancel();
+    if (window.scrollY > 0 || e.touches.length !== 1 || !passive && !e.cancelable) return cancel();
     const dy = e.touches[0].clientY - origin.clientY;
     const dx = Math.abs(e.touches[0].clientX - origin.clientX);
     if (!dragging) {
@@ -244,7 +245,7 @@ function bindPull(node, show, refresh) {
       if (dy <= 0) return;
       dragging = true;
     }
-    e.preventDefault();
+    if (!passive) e.preventDefault();
     distance = Math.max(0, Math.min(140, dy));
     show(distance);
   }
@@ -254,7 +255,7 @@ function bindPull(node, show, refresh) {
     if (trigger) refresh();
   }
   const listeners = { touchstart: start, touchmove: move, touchend: end, touchcancel: cancel };
-  for (const [event, fn] of Object.entries(listeners)) node.addEventListener(event, fn, { passive: event !== "touchmove" });
+  for (const [event, fn] of Object.entries(listeners)) node.addEventListener(event, fn, { passive: passive || event !== "touchmove" });
   return () => {
     for (const [event, fn] of Object.entries(listeners)) node.removeEventListener(event, fn);
   };
@@ -298,6 +299,10 @@ function PullRefresh({ onRefresh }) {
 }
 const initialData = data;
 function bindPages(el) {
+  if (matchMedia("(any-pointer: coarse)").matches || navigator.maxTouchPoints > 0) {
+    el.classList.add("touchBook");
+    return;
+  }
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   let touched = [];
   function draw() {
@@ -358,12 +363,20 @@ function Deck({ list, filters, render }) {
     window.scrollTo(0, 0);
     const el = rail.current;
     el.scrollLeft = el.children[index].offsetLeft;
+    let width = el.clientWidth;
+    const settle = () => setActive(Math.max(0, Math.min(list.length - 1, Math.round(el.scrollLeft / el.clientWidth))));
+    el.addEventListener("scrollend", settle);
     const resize = new ResizeObserver(() => {
+      if (width === el.clientWidth) return;
+      width = el.clientWidth;
       const page = el.querySelector('[aria-current="true"]');
       if (page) el.scrollLeft = page.offsetLeft;
     });
     resize.observe(el);
-    return () => resize.disconnect();
+    return () => {
+      resize.disconnect();
+      el.removeEventListener("scrollend", settle);
+    };
   }, [list]);
   React.useLayoutEffect(() => {
     const el = rail.current;
@@ -374,14 +387,15 @@ function Deck({ list, filters, render }) {
     save(i);
     let frame;
     const store = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => save(i));
+      clearTimeout(frame);
+      frame = setTimeout(() => save(i), 110);
     };
     page.addEventListener("scroll", store);
     const leave = () => save(i);
     window.addEventListener("pagehide", leave);
     return () => {
-      cancelAnimationFrame(frame);
+      clearTimeout(frame);
+      if (page.isConnected) offsets.current.set(list[i].url, page.scrollTop);
       page.removeEventListener("scroll", store);
       window.removeEventListener("pagehide", leave);
     };
@@ -393,7 +407,7 @@ function Deck({ list, filters, render }) {
   }
   useEffect(() => {
     const keydown = (e) => {
-      if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || e.target.closest("input,select,textarea,[contenteditable=true],.menu")) return;
+      if (document.querySelector(".contentsPanel") || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || e.target.closest("input,select,textarea,[contenteditable=true],.menu")) return;
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         const page = rail.current?.children[i]?.querySelector("article");
         if (!page) return;
@@ -411,6 +425,7 @@ function Deck({ list, filters, render }) {
   }, [i, list]);
   return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "deck", ref: rail, "aria-label": "Book pages", onScroll: (e) => {
     const el = e.currentTarget;
+    if (el.classList.contains("touchBook") && Math.abs(el.scrollLeft - Math.round(el.scrollLeft / el.clientWidth) * el.clientWidth) > 1) return;
     setActive(Math.max(0, Math.min(list.length - 1, Math.round(el.scrollLeft / el.clientWidth))));
   } }, list.map((p, n) => /* @__PURE__ */ React.createElement(
     "div",
@@ -426,7 +441,65 @@ function Deck({ list, filters, render }) {
     Math.abs(n - i) <= 2 && /* @__PURE__ */ React.createElement("div", { className: "leaf" }, render(p), /* @__PURE__ */ React.createElement("div", { className: "pageShade" }), /* @__PURE__ */ React.createElement("div", { className: "turnBack" }))
   ))), /* @__PURE__ */ React.createElement("div", { role: "navigation", className: "steps", "aria-label": "Post navigation" }, /* @__PURE__ */ React.createElement("button", { disabled: !i, "aria-label": "Previous post", onClick: () => go(-1) }, "\u2190"), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("span", { "aria-live": "polite" }, "Page ", fmt(i + 1), " of ", fmt(list.length)), /* @__PURE__ */ React.createElement("div", { className: "meter" }, /* @__PURE__ */ React.createElement("div", { style: { width: (i + 1) * 100 / list.length + "%" } }))), /* @__PURE__ */ React.createElement("button", { disabled: i === list.length - 1, "aria-label": "Next post", onClick: () => go(1) }, "\u2192")));
 }
+function CoverArt({ variant, serial }) {
+  const ink = "#202621", paper = "#f6eacb";
+  const repeat = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+  return /* @__PURE__ */ React.createElement("svg", { viewBox: "0 0 200 148", "aria-hidden": "true", className: "print" }, /* @__PURE__ */ React.createElement("g", { transform: Math.floor(serial / 4) % 2 ? "translate(200 0) scale(-1 1)" : void 0 }, /* @__PURE__ */ React.createElement("rect", { width: "200", height: "148", fill: "currentColor" }), variant === 0 ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("circle", { cx: 95 + serial % 40, cy: "65", r: "48", fill: paper }), repeat(13, (i) => /* @__PURE__ */ React.createElement("path", { key: i, d: "M0 " + (74 + i * 5) + " Q45 " + (23 + i * 9) + " 96 " + (83 + i * 4) + " T200 " + (80 + i * 6), fill: "none", stroke: ink, strokeWidth: 3 + i * 0.21 })), /* @__PURE__ */ React.createElement("path", { fill: ink, d: "M0 100L28 68 79 109 154 76 200 98V148H0Z", opacity: ".82" }), repeat(14, (i) => /* @__PURE__ */ React.createElement("path", { key: i, d: "M0 " + (109 + i * 4) + " Q66 " + (84 + i * 5) + " 118 " + (116 + i * 3) + " T200 " + (122 + i * 3), fill: "none", stroke: paper, strokeWidth: ".85" }))) : variant === 1 ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("circle", { cx: "100", cy: "74", r: "52", fill: ink }), repeat(12, (i) => /* @__PURE__ */ React.createElement("ellipse", { key: i, cx: "100", cy: "74", rx: 36 + i * 5, ry: 18 + i * 2, stroke: paper, strokeWidth: "1.4", fill: "none", transform: "rotate(" + (i * 12 - 83) + " 100 74)" })), /* @__PURE__ */ React.createElement("circle", { cx: "100", cy: "74", r: "12", fill: paper }), /* @__PURE__ */ React.createElement("circle", { cx: "31", cy: "24", r: "5", fill: ink }), /* @__PURE__ */ React.createElement("circle", { cx: "170", cy: "122", r: "8", fill: paper })) : variant === 2 ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("circle", { cx: "66", cy: "60", r: "46", fill: paper }), repeat(18, (i) => {
+    const h = 24 + (i * 37 + serial) % 89;
+    return /* @__PURE__ */ React.createElement("g", { key: i, transform: "translate(" + i * 12 + " " + (148 - h) + ")" }, /* @__PURE__ */ React.createElement("path", { d: "M0 0l9 -6 3 4V" + h + "H0Z", fill: ink }), /* @__PURE__ */ React.createElement("path", { d: "M9 -6v" + (h + 6), stroke: paper, strokeWidth: "1.3" }), repeat(Math.floor(h / 9), (j) => /* @__PURE__ */ React.createElement("rect", { key: j, x: "2", y: j * 9 + 3, width: "4", height: "2", fill: "currentColor" })));
+  })) : /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("circle", { cx: "100", cy: "74", r: "61", fill: ink }), repeat(36, (i) => /* @__PURE__ */ React.createElement("ellipse", { key: i, cx: "100", cy: "74", rx: "92", ry: "28", transform: "rotate(" + i * (serial % 3 + 4) + " 100 74)", fill: "none", stroke: paper, strokeWidth: ".85" })), /* @__PURE__ */ React.createElement("circle", { cx: "100", cy: "74", r: "22", fill: "currentColor" }), /* @__PURE__ */ React.createElement("circle", { cx: "100", cy: "74", r: "13", fill: paper }))));
+}
+function Stand({ data: data2, postDays, today, open, feed }) {
+  const [more, expand] = state(false);
+  const issues = /* @__PURE__ */ new Map();
+  data2.forEach((p, i) => {
+    const d = postDays[i];
+    if (!issues.has(d)) issues.set(d, { day: d, count: 0, tech: 0 });
+    const entry = issues.get(d);
+    entry.count++;
+    if (p.tech) entry.tech++;
+  });
+  const all = [...issues.values()].sort((a, b) => b.day.localeCompare(a.day));
+  return /* @__PURE__ */ React.createElement("div", { className: "stand" }, /* @__PURE__ */ React.createElement(Grain, null), /* @__PURE__ */ React.createElement("div", { className: "sign" }, /* @__PURE__ */ React.createElement("span", null, "Newsstand"), /* @__PURE__ */ React.createElement("button", { onClick: feed }, "Feed \u2197")), /* @__PURE__ */ React.createElement("h1", null, "The Dispatch"), /* @__PURE__ */ React.createElement("p", { className: "edition" }, "Daily archive"), /* @__PURE__ */ React.createElement("div", { className: "shelves" }, all.slice(0, more ? all.length : 8).map(({ day: d, count, tech }) => {
+    const date = /* @__PURE__ */ new Date(d + "T12:00:00"), serial = Math.abs(Math.round(Date.parse(d) / 864e5)), v = serial % 4;
+    return /* @__PURE__ */ React.createElement("button", { key: d, className: "issue", onClick: () => open(d, tech ? "Tech updates" : "All posts"), style: { "--ink": ["#b65031", "#427c78", "#cb8737", "#57688b", "#967341", "#9a534c", "#476454", "#7c5870", "#29707c", "#af6c37", "#715746"][serial % 11] } }, /* @__PURE__ */ React.createElement("span", { className: "cover" }, /* @__PURE__ */ React.createElement("span", { className: "editionLine" }, d === today ? "Today" : date.toLocaleDateString("en-US", { weekday: "long" }), " \xB7 ", d.slice(0, 4)), /* @__PURE__ */ React.createElement("strong", null, "The Dispatch"), /* @__PURE__ */ React.createElement(CoverArt, { variant: v, serial }), /* @__PURE__ */ React.createElement("b", null, date.toLocaleDateString("en-US", { month: "long", day: "numeric" })), /* @__PURE__ */ React.createElement("span", { className: "countLine" }, tech ? "Tech updates" : "All posts", " \xB7 ", fmt(tech || count))));
+  })), all.length > 8 && /* @__PURE__ */ React.createElement("button", { className: "archiveSwitch", onClick: () => expand(!more) }, more ? "Recent issues" : "Browse all " + all.length + " issues"));
+}
 function App() {
+  const [stand, setStand] = state(() => {
+    try {
+      return localStorage.getItem("issueOpen") !== localDay();
+    } catch {
+      return true;
+    }
+  });
+  const [contents, setContents] = state(false);
+  const drawer = useRef(null);
+  function showStand(flag) {
+    setStand(flag);
+    setContents(false);
+    window.scrollTo(0, 0);
+    try {
+      localStorage.setItem("issueOpen", flag ? "" : localDay());
+    } catch {
+    }
+  }
+  function openIssue(d, v) {
+    setView(v);
+    setDay(d);
+    setQuery("");
+    setType("");
+    setTopic("All topics");
+    showStand(false);
+  }
+  useEffect(() => {
+    if (!contents) return;
+    const close = (e) => {
+      if (e.key === "Escape") setContents(false);
+    };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [contents]);
   const [cards, mode] = state(() => {
     try {
       return localStorage.getItem("readingMode") !== "feed";
@@ -435,6 +508,7 @@ function App() {
     }
   });
   const switchMode = () => {
+    showStand(!cards);
     mode(!cards);
     try {
       localStorage.setItem("readingMode", cards ? "feed" : "cards");
@@ -497,7 +571,7 @@ function App() {
     setView(v);
     setType("");
     setTopic("All topics");
-    setDay(today);
+    if (!cards) setDay(today);
     reset();
   };
   const clear = () => {
@@ -505,7 +579,7 @@ function App() {
     select(view);
   };
   const tech = view === "Tech updates";
-  const dates = React.useMemo(() => [today, ...[...new Set(postDays.filter((d, i) => d < today && (!tech || !data2[i].older)))].sort().reverse()], [today, postDays, tech]);
+  const dates = React.useMemo(() => [today, ...[...new Set(postDays.filter((d, i) => d < today && (!tech || !data2[i].older || d === day)))].sort().reverse()], [today, postDays, tech, day]);
   useEffect(() => {
     if (priorDay.current !== today) {
       priorDay.current = today;
@@ -515,8 +589,8 @@ function App() {
   }, [today]);
   const base = React.useMemo(() => {
     let q = query.trim().toLowerCase();
-    return data2.filter((p, i) => (tech ? p.tech && !p.older : view === "Bookmarks" ? saved.includes(p.url) : true) && (!type || (type === "papers" ? p.summaries?.some((s) => s.paper) : p.summaries)) && postDays[i] === day && (!q || searchable[i].includes(q)));
-  }, [query, view, saved, day, type, data2]);
+    return data2.filter((p, i) => (tech ? p.tech && (cards || !p.older) : view === "Bookmarks" ? saved.includes(p.url) : true) && (!type || (type === "papers" ? p.summaries?.some((s) => s.paper) : p.summaries)) && postDays[i] === day && (!q || searchable[i].includes(q)));
+  }, [query, view, saved, day, type, data2, cards]);
   const list = React.useMemo(() => topic === "All topics" ? base : base.filter((p) => p.topics.includes(topic)), [base, topic]);
   const filters = { type, query, view, topic, day };
   const reset = useReadingPosition(list, filters, limit, setLimit, cards);
@@ -541,9 +615,16 @@ function App() {
     setDay(e.target.value);
     reset();
   } }, dates.map((d) => /* @__PURE__ */ React.createElement("option", { value: d, key: d }, d === today ? "Today" : dateName(d))));
-  return /* @__PURE__ */ React.createElement("div", { className: "shell" }, cards && /* @__PURE__ */ React.createElement(Grain, null), /* @__PURE__ */ React.createElement("main", { className: cards ? "cardMode" : "" }, /* @__PURE__ */ React.createElement("header", null, ["Tech updates", "All posts", "Bookmarks"].map((t) => /* @__PURE__ */ React.createElement("button", { key: t, "aria-pressed": view === t, className: view === t ? "active" : "", onClick: () => select(t) }, t)), /* @__PURE__ */ React.createElement("button", { className: "mode", onClick: switchMode, title: cards ? "Switch to vertical feed" : "Switch to book view" }, /* @__PURE__ */ React.createElement("svg", { viewBox: "0 0 20 20", fill: "none", stroke: "currentColor", strokeWidth: "1.6", "aria-hidden": "true" }, cards ? /* @__PURE__ */ React.createElement("path", { d: "M2 4h16M2 10h16M2 16h16" }) : /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("rect", { x: "2", y: "3", width: "11", height: "14", rx: "2" }), /* @__PURE__ */ React.createElement("path", { d: "M16 4h2v12h-2" }))), cards ? "Feed" : "Book")), /* @__PURE__ */ React.createElement(PullRefresh, { onRefresh: refresh }), /* @__PURE__ */ React.createElement("div", { className: "compact" }, search), /* @__PURE__ */ React.createElement("div", { className: "summary" }, /* @__PURE__ */ React.createElement("span", { "aria-live": "polite" }, fmt(list.length), " ", list.length === 1 ? "post" : "posts"), /* @__PURE__ */ React.createElement("select", { "aria-label": "Content", value: type, onChange: (e) => {
+  if (cards && stand) return /* @__PURE__ */ React.createElement(Stand, { data: data2, today, postDays, open: openIssue, feed: switchMode });
+  return /* @__PURE__ */ React.createElement("div", { className: "shell" }, cards && /* @__PURE__ */ React.createElement(Grain, null), /* @__PURE__ */ React.createElement("main", { className: cards ? "cardMode" : "" }, cards ? /* @__PURE__ */ React.createElement("div", { className: "mast" }, /* @__PURE__ */ React.createElement("button", { onClick: () => showStand(true), "aria-label": "Newsstand", title: "Newsstand" }, /* @__PURE__ */ React.createElement("svg", { width: "21", height: "21", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "1.6" }, /* @__PURE__ */ React.createElement("path", { d: "M3 4h4v15H3zM10 4h3v15h-3zM15 5l3-1 4 14-3 1zM2 21h21" })), /* @__PURE__ */ React.createElement("span", null, "Newsstand")), /* @__PURE__ */ React.createElement("strong", null, "The Dispatch"), /* @__PURE__ */ React.createElement("button", { onClick: () => setContents(!contents), "aria-expanded": contents, "aria-label": "Contents", title: "Contents" }, /* @__PURE__ */ React.createElement("span", null, "Contents"), /* @__PURE__ */ React.createElement("svg", { width: "21", height: "21", viewBox: "0 0 24 24", stroke: "currentColor", strokeWidth: "1.7" }, /* @__PURE__ */ React.createElement("path", { d: "M3 5h18M3 12h18M3 19h18" })))) : /* @__PURE__ */ React.createElement("header", null, ["Tech updates", "All posts", "Bookmarks"].map((t) => /* @__PURE__ */ React.createElement("button", { key: t, "aria-pressed": view === t, className: view === t ? "active" : "", onClick: () => select(t) }, t)), /* @__PURE__ */ React.createElement("button", { className: "mode", onClick: switchMode, title: cards ? "Switch to vertical feed" : "Switch to book view" }, /* @__PURE__ */ React.createElement("svg", { viewBox: "0 0 20 20", fill: "none", stroke: "currentColor", strokeWidth: "1.6", "aria-hidden": "true" }, cards ? /* @__PURE__ */ React.createElement("path", { d: "M2 4h16M2 10h16M2 16h16" }) : /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("rect", { x: "2", y: "3", width: "11", height: "14", rx: "2" }), /* @__PURE__ */ React.createElement("path", { d: "M16 4h2v12h-2" }))), cards ? "Feed" : "Book")), contents && cards && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("button", { className: "veil", "aria-label": "Dismiss contents", onClick: () => setContents(false) }), /* @__PURE__ */ React.createElement("div", { className: "contentsPanel", ref: drawer, role: "dialog", "aria-label": "Contents" }, /* @__PURE__ */ React.createElement("div", { className: "panelTitle" }, /* @__PURE__ */ React.createElement("strong", null, "Contents"), /* @__PURE__ */ React.createElement("button", { "aria-label": "Close contents", onClick: () => setContents(false) }, "\xD7")), /* @__PURE__ */ React.createElement("p", null, dateName(day), " \xB7 ", fmt(list.length), " ", list.length === 1 ? "post" : "posts"), search, /* @__PURE__ */ React.createElement("div", { className: "sections" }, ["Tech updates", "All posts", "Bookmarks"].map((t) => /* @__PURE__ */ React.createElement("button", { key: t, "aria-pressed": view === t, onClick: () => {
+    setQuery("");
+    select(t);
+  } }, t))), /* @__PURE__ */ React.createElement("select", { "aria-label": "Content", value: type, onChange: (e) => {
     setType(e.target.value);
     reset();
-  } }, /* @__PURE__ */ React.createElement("option", { value: "" }, "All types"), /* @__PURE__ */ React.createElement("option", { value: "papers" }, "Papers"), /* @__PURE__ */ React.createElement("option", { value: "summaries" }, "Summaries")), tech && /* @__PURE__ */ React.createElement("select", { className: "compact", "aria-label": "Topic", value: topic, onChange: (e) => pick(e.target.value) }, topics.map((t) => /* @__PURE__ */ React.createElement("option", { key: t }, t))), chooseDate), cards && list.length > 0 ? /* @__PURE__ */ React.createElement(Deck, { key: filterKey(filters), list, filters, render }) : /* @__PURE__ */ React.createElement(React.Fragment, null, list.slice(0, limit).map(render), /* @__PURE__ */ React.createElement("div", { ref: bottom, className: "end" }, !list.length ? view === "Bookmarks" && !saved.length ? "Bookmark a post to save it here." : "No matching posts for this date" : limit >= list.length ? "End of archive" : "Loading\u2026", !list.length && (query || type || day !== today || topic !== topics[0]) && /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("button", { className: "blue", onClick: clear }, "Clear filters"))))), /* @__PURE__ */ React.createElement("aside", null, search, /* @__PURE__ */ React.createElement("section", { className: "topics" }, /* @__PURE__ */ React.createElement("h2", null, cards && /* @__PURE__ */ React.createElement("span", { className: "ornament" }, "\u2767"), tech ? cards ? "Contents" : "Topics" : "Archive"), tech ? topics.map((t) => /* @__PURE__ */ React.createElement("button", { key: t, "aria-pressed": topic === t, onClick: () => pick(t) }, t, /* @__PURE__ */ React.createElement("span", null, fmt(t === topics[0] ? base.length : base.filter((p) => p.topics.includes(t)).length)))) : /* @__PURE__ */ React.createElement("p", null, view === "Bookmarks" ? "Bookmarks are saved in this browser." : "All " + fmt(data2.length) + " archived posts, including " + fmt(data2.filter((p) => p.older).length) + " older posts.")), /* @__PURE__ */ React.createElement("footer", null, "Dates shown in your local time", /* @__PURE__ */ React.createElement("br", null), tech ? "Tech updates focuses on releases, research and engineering news. Promotions and testimonials stay in All posts. " : "Post links open on X.")), toast && /* @__PURE__ */ React.createElement("div", { className: "toast" }, toast));
+  } }, /* @__PURE__ */ React.createElement("option", { value: "" }, "All types"), /* @__PURE__ */ React.createElement("option", { value: "papers" }, "Papers"), /* @__PURE__ */ React.createElement("option", { value: "summaries" }, "Summaries")), tech && /* @__PURE__ */ React.createElement("select", { "aria-label": "Topic", value: topic, onChange: (e) => pick(e.target.value) }, topics.map((t) => /* @__PURE__ */ React.createElement("option", { key: t }, t))), /* @__PURE__ */ React.createElement("div", { className: "panelEnd" }, /* @__PURE__ */ React.createElement("button", { onClick: switchMode }, "Vertical feed"), /* @__PURE__ */ React.createElement("button", { onClick: () => setContents(false) }, "Read issue \u2192")))), /* @__PURE__ */ React.createElement(PullRefresh, { key: String(cards), onRefresh: refresh }), !cards && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "compact" }, search), /* @__PURE__ */ React.createElement("div", { className: "summary" }, /* @__PURE__ */ React.createElement("span", { "aria-live": "polite" }, fmt(list.length), " ", list.length === 1 ? "post" : "posts"), /* @__PURE__ */ React.createElement("select", { "aria-label": "Content", value: type, onChange: (e) => {
+    setType(e.target.value);
+    reset();
+  } }, /* @__PURE__ */ React.createElement("option", { value: "" }, "All types"), /* @__PURE__ */ React.createElement("option", { value: "papers" }, "Papers"), /* @__PURE__ */ React.createElement("option", { value: "summaries" }, "Summaries")), tech && /* @__PURE__ */ React.createElement("select", { className: "compact", "aria-label": "Topic", value: topic, onChange: (e) => pick(e.target.value) }, topics.map((t) => /* @__PURE__ */ React.createElement("option", { key: t }, t))), chooseDate)), cards && list.length > 0 ? /* @__PURE__ */ React.createElement(Deck, { key: filterKey(filters), list, filters, render }) : /* @__PURE__ */ React.createElement(React.Fragment, null, list.slice(0, limit).map(render), /* @__PURE__ */ React.createElement("div", { ref: bottom, className: "end" }, !list.length ? view === "Bookmarks" && !saved.length ? "Bookmark a post to save it here." : "No matching posts for this date" : limit >= list.length ? "End of archive" : "Loading\u2026", !list.length && (query || type || !cards && day !== today || topic !== topics[0]) && /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("button", { className: "blue", onClick: clear }, "Clear filters"))))), !cards && /* @__PURE__ */ React.createElement("aside", null, search, /* @__PURE__ */ React.createElement("section", { className: "topics" }, /* @__PURE__ */ React.createElement("h2", null, cards && /* @__PURE__ */ React.createElement("span", { className: "ornament" }, "\u2767"), tech ? cards ? "Contents" : "Topics" : "Archive"), tech ? topics.map((t) => /* @__PURE__ */ React.createElement("button", { key: t, "aria-pressed": topic === t, onClick: () => pick(t) }, t, /* @__PURE__ */ React.createElement("span", null, fmt(t === topics[0] ? base.length : base.filter((p) => p.topics.includes(t)).length)))) : /* @__PURE__ */ React.createElement("p", null, view === "Bookmarks" ? "Bookmarks are saved in this browser." : "All " + fmt(data2.length) + " archived posts, including " + fmt(data2.filter((p) => p.older).length) + " older posts.")), /* @__PURE__ */ React.createElement("footer", null, "Dates shown in your local time", /* @__PURE__ */ React.createElement("br", null), tech ? "Tech updates focuses on releases, research and engineering news. Promotions and testimonials stay in All posts. " : "Post links open on X.")), toast && /* @__PURE__ */ React.createElement("div", { className: "toast" }, toast));
 }
 ReactDOM.createRoot(document.getElementById("root")).render(/* @__PURE__ */ React.createElement(App, null));
