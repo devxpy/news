@@ -84,6 +84,44 @@ async function resolveClip(post, poster, signal) {
   clipCache.set(poster, url);
   return url;
 }
+function spaceVideo(e) {
+  if (e.key !== " " || e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  if (e.target.isContentEditable || e.target.closest('input,textarea,select,button,a,summary,[role="button"],[role="slider"],[role="scrollbar"],video[controls]')) return;
+  if (document.querySelector(".contentsPanel,.menu,.scrubbing,.photoView[open],.issueOpening,.deck.inMotion")) return;
+  const page = document.querySelector(".slide[aria-current=true] article");
+  const bounds = page?.getBoundingClientRect();
+  const top = bounds?.top ?? document.querySelector("main>header")?.getBoundingClientRect().bottom ?? 0;
+  const bottom = bounds?.bottom ?? innerHeight;
+  let chosen = document.querySelector(".movieFrame.expanded")?.closest(".clip"), best = -1;
+  if (!chosen) {
+    for (const clip of (page || document).querySelectorAll(".clip")) {
+      if (clip.closest(".reverse,.pageSample,[inert]") || clip.querySelector(".clipError")) continue;
+      const box = clip.getBoundingClientRect();
+      const visible = Math.min(bottom, box.bottom) - Math.max(top, box.top);
+      if (!page && visible <= 0) continue;
+      const rail = clip.parentElement.getBoundingClientRect();
+      const width = Math.min(rail.right, box.right, innerWidth) - Math.max(rail.left, box.left, 0);
+      if (width <= 0) continue;
+      const score = Math.max(0, visible) * width;
+      if (score > best) {
+        chosen = clip;
+        best = score;
+      }
+    }
+  }
+  if (!chosen) return;
+  e.preventDefault();
+  if (e.repeat) return;
+  const video = chosen.querySelector("video");
+  if (video && !video.paused) {
+    video.pause();
+    return;
+  }
+  if (page && !chosen.querySelector(".expanded") && best === 0) chosen.scrollIntoView({ block: "center", inline: "nearest" });
+  if (video) video.play().catch(() => {
+  });
+  else chosen.querySelector("button.play")?.click();
+}
 function InlineClip({ post, poster, width }) {
   const [src, setSrc] = state(""), [busy, setBusy] = state(false), [failed, fail] = state(false);
   const player = useRef(null), slot = useRef(null), request = useRef(null);
@@ -1475,7 +1513,13 @@ function Deck({ list, filters, render, exitIssue }) {
       inert: n !== i ? "" : void 0
     },
     Math.abs(n - i) <= 2 && /* @__PURE__ */ React.createElement("div", { className: "mask" }, /* @__PURE__ */ React.createElement("div", { className: "leaf" }, render(p)), /* @__PURE__ */ React.createElement("div", { className: "reverse" }), /* @__PURE__ */ React.createElement("div", { className: "ridge" }))
-  ))), /* @__PURE__ */ React.createElement(LinenSeam, null)), /* @__PURE__ */ React.createElement("div", { role: "navigation", className: "steps", "aria-label": "Post navigation" }, /* @__PURE__ */ React.createElement("button", { disabled: !i, "aria-label": "Previous post", onClick: () => go(-1) }, "\u2190"), /* @__PURE__ */ React.createElement(PageScrubber, { list, current: i, rail, offsets, render, commit: setActive }), /* @__PURE__ */ React.createElement("button", { disabled: i === list.length - 1, "aria-label": "Next post", onClick: () => go(1) }, "\u2192")));
+  ))), /* @__PURE__ */ React.createElement(LinenSeam, null)), /* @__PURE__ */ React.createElement("div", { role: "navigation", className: "steps", "aria-label": "Post navigation" }, /* @__PURE__ */ React.createElement("button", { disabled: !i, "aria-label": "Previous post", onClick: (e) => {
+    if (e.detail) e.currentTarget.blur();
+    go(-1);
+  } }, "\u2190"), /* @__PURE__ */ React.createElement(PageScrubber, { list, current: i, rail, offsets, render, commit: setActive }), /* @__PURE__ */ React.createElement("button", { disabled: i === list.length - 1, "aria-label": "Next post", onClick: (e) => {
+    if (e.detail) e.currentTarget.blur();
+    go(1);
+  } }, "\u2192")));
 }
 function CoverArt({ variant, serial }) {
   const ink = "#202621", paper = "#f6eacb";
@@ -1598,6 +1642,10 @@ function Stand({ issues, today, open, feed, preview, refresh }) {
   })), all.length > 8 && /* @__PURE__ */ React.createElement("button", { className: "archiveSwitch", onClick: () => expand(!more) }, more ? "Recent issues" : "Browse all " + all.length + " issues"));
 }
 function App() {
+  useEffect(() => {
+    window.addEventListener("keydown", spaceVideo, true);
+    return () => window.removeEventListener("keydown", spaceVideo, true);
+  }, []);
   const [stand, setStand] = state(() => {
     try {
       return localStorage.getItem("issueOpen") !== localDay();
