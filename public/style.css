@@ -264,6 +264,12 @@ body:has(.shelfOpen),.shelfPreview{background:radial-gradient(ellipse at 50% 20%
 .soundSwitch span{display:flex;align-items:center;gap:7px;font:italic 14px Georgia,serif;color:#704f39}
 .soundSwitch span:after{content:"";width:34px;height:20px;border-radius:12px;background:radial-gradient(circle at 10px 50%,#fff9ea 7px,transparent 8px),#978b77}
 .soundSwitch[aria-checked=true] span:after{background:radial-gradient(circle at 24px 50%,#fff9ea 7px,transparent 8px),#793425}
+.content{cursor:pointer}
+.cardTarget{display:block}
+.outbound{vertical-align:baseline;cursor:pointer}
+.outbound:hover,.outbound:focus-visible,.cardTarget:hover{text-decoration:underline}
+.deck .content .outbound,.deck .content a.media{cursor:pointer}
+.content .unresolved{cursor:default}
 .binding .seam{overflow:hidden;width:27px;box-shadow:none;border-radius:4px 0 0 4px;isolation:isolate}
 .hinge,.stitches{position:absolute;inset:0}
 .stitches{display:flex;flex-direction:column;padding-block:1.5cqh}
