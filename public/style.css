@@ -178,7 +178,7 @@ main.cardMode{width:700px;max-width:100%}
 .panelEnd{margin-top:20px;font:15px Georgia,serif}
 .panelEnd button:last-child{background:#702c21;color:#fff1cd;padding:11px 14px;border-radius:5px}
 .contentsPanel button:hover{color:#b54f25}
-body:has(.stand){background:radial-gradient(ellipse at 50% 20%,#52372a80,transparent 76%),repeating-linear-gradient(91deg,#fff1ce03 0 1px,transparent 1px 6px),#201610;color:#f2dfb9}
+body:has(.shelfOpen),.shelfPreview{background:radial-gradient(ellipse at 50% 20%,#52372a80,transparent 76%),repeating-linear-gradient(91deg,#fff1ce03 0 1px,transparent 1px 6px),#201610;color:#f2dfb9}
 .stand{max-width:1080px;margin:auto;padding:calc(22px + env(safe-area-inset-top,0px)) 34px calc(40px + env(safe-area-inset-bottom,0px));text-align:center}
 .sign,.edition,.editionLine,.countLine{font:600 12px Georgia,serif;letter-spacing:.16em;text-transform:uppercase}
 .sign{color:#d4ad72;border-bottom:3px double #b88a5266;padding-bottom:9px}
@@ -243,8 +243,8 @@ body:has(.stand){background:radial-gradient(ellipse at 50% 20%,#52372a80,transpa
 @media(any-pointer:coarse){.grain{display:none}}
 @media(any-pointer:fine){
  /* Keep the hit areas inside the article so the wheel still scrolls it. */
- .deck .slide[aria-current=true]:not(:first-child) article:before,
- .deck .slide[aria-current=true]:not(:last-child) article:after{
+ .deck .slide[aria-current=true] article:before,
+ .deck .slide[aria-current=true] article:after{
   content:"";position:absolute;top:0;bottom:0;cursor:grab;user-select:none
  }
  .deck .slide article:before{left:0;width:32px}
@@ -256,3 +256,8 @@ body:has(.stand){background:radial-gradient(ellipse at 50% 20%,#52372a80,transpa
  .deck .slide article:before{width:18px}
  .deck .slide article:after{width:12px}
 }
+#root:has(.cardMode){overflow:clip}
+.shelfPreview{position:fixed;inset:0;overflow:hidden;visibility:hidden;pointer-events:none;opacity:0}
+.shelfPreview.revealed{visibility:visible;will-change:opacity}
+.cardMode.leaving{will-change:transform;user-select:none;-webkit-user-select:none}
+.cardMode.leaving,.cardMode.leaving *,.cardMode.leaving article:before,.cardMode.leaving article:after{cursor:grabbing}
