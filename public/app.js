@@ -439,23 +439,28 @@ const LinenSeam = React.memo(function LinenSeam2() {
     return /* @__PURE__ */ React.createElement("svg", { key: n, viewBox: "0 0 28 100", preserveAspectRatio: "none" }, /* @__PURE__ */ React.createElement("use", { href: "#eye", x: "14", y: "20" }), /* @__PURE__ */ React.createElement("use", { href: "#eye", transform: "translate(14 80) scale(1 -1)" }), /* @__PURE__ */ React.createElement("g", { fill: "none", strokeLinecap: "round" }, /* @__PURE__ */ React.createElement("path", { d, stroke: "#784b21", strokeOpacity: ".12", strokeWidth: "4.5", transform: "translate(-.65 .55)" }), /* @__PURE__ */ React.createElement("path", { d, stroke: "#603811", strokeOpacity: ".32", strokeWidth: "3", transform: "translate(-.44 .35)" }), /* @__PURE__ */ React.createElement("path", { d, stroke: "url(#flax)", strokeWidth: "2.3" }), /* @__PURE__ */ React.createElement("path", { d, stroke: "url(#twist)", strokeWidth: "2" })));
   })), /* @__PURE__ */ React.createElement("i", { className: "silk" }));
 });
+function readingStep(page) {
+  return Math.min(64, Math.max(8, (page.scrollHeight - page.clientHeight) / 6));
+}
 function bindSeam(rail, page) {
   const seam = rail.parentElement.querySelector(".seam");
   const thread = seam.querySelector(".stitches"), tab = seam.querySelector(".silk");
-  let range = 0, travel = 0, pitch = 0, drag = null;
+  let range = 0, travel = 0, inset = 0, pitch = 0, drag = null;
   const clamp = (x) => Math.max(0, Math.min(1, x));
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   function draw() {
     const ratio = range ? clamp(page.scrollTop / range) : 0;
     const shift = reduced.matches ? 0 : Math.max(0, page.scrollTop) % pitch;
     thread.style.transform = "translate3d(0," + -shift + "px,0)";
-    tab.style.transform = "translate3d(0," + ratio * travel + "px,0)";
+    tab.style.transform = "translate3d(0," + (inset + ratio * travel) + "px,0)";
     seam.setAttribute("aria-valuenow", Math.round(ratio * 100));
   }
   function measure() {
     range = Math.max(0, page.scrollHeight - page.clientHeight);
     pitch = thread.firstElementChild.getBoundingClientRect().height || 92;
-    travel = Math.max(1, seam.clientHeight - tab.offsetHeight - 16);
+    const track = Math.max(1, seam.clientHeight - tab.offsetHeight - 16);
+    travel = Math.min(track, Math.max(1, range));
+    inset = (track - travel) / 2;
     seam.classList.toggle("scrollable", range > 0);
     seam.tabIndex = range ? 0 : -1;
     seam.setAttribute("aria-hidden", String(!range));
@@ -466,7 +471,9 @@ function bindSeam(rail, page) {
     const box = tab.getBoundingClientRect();
     const center = box.top + box.height / 2;
     const grab = Math.abs(e.clientY - center) <= box.height / 2 + 6;
-    drag = { x: e.clientX, y: e.clientY, id: e.pointerId, origin: grab ? center : e.clientY, top: seam.getBoundingClientRect().top + 8 + box.height / 2 };
+    const top = seam.getBoundingClientRect().top + 8 + box.height / 2 + inset;
+    const target = grab ? page.scrollTop : range * clamp((e.clientY - top) / travel);
+    drag = { x: e.clientX, y: e.clientY, id: e.pointerId, target, origin: grab || inset ? page.scrollTop : target };
     seam.setPointerCapture(e.pointerId);
   }
   function move(e) {
@@ -480,11 +487,11 @@ function bindSeam(rail, page) {
       }
       drag.active = true;
     }
-    page.scrollTop = range * clamp((drag.origin + dy - drag.top) / travel);
+    page.scrollTop = drag.origin + dy * range / travel;
   }
   function end(e) {
     if (!drag || e.pointerId !== drag.id) return;
-    if (e.type === "pointerup" && !drag.active) page.scrollTo({ top: range * clamp((drag.origin - drag.top) / travel), behavior: reduced.matches ? "instant" : "smooth" });
+    if (e.type === "pointerup" && !drag.active) page.scrollTo({ top: drag.target, behavior: reduced.matches ? "instant" : "smooth" });
     drag = null;
   }
   function wheel(e) {
@@ -493,8 +500,8 @@ function bindSeam(rail, page) {
     page.scrollTop += e.deltaY * (e.deltaMode === 1 ? 20 : e.deltaMode === 2 ? page.clientHeight : 1);
   }
   function key(e) {
-    const step = page.clientHeight * 0.85;
-    const delta = { Home: -range, End: range, PageUp: -step, PageDown: step, ArrowUp: -64, ArrowDown: 64 }[e.key];
+    const step = page.clientHeight * 0.85, line = readingStep(page);
+    const delta = { Home: -range, End: range, PageUp: -step, PageDown: step, ArrowUp: -line, ArrowDown: line }[e.key];
     if (delta == null) return;
     e.preventDefault();
     page.scrollTop += delta;
@@ -999,7 +1006,7 @@ function Deck({ list, filters, render, exitIssue }) {
         const page = rail.current?.children[i]?.querySelector("article");
         if (!page) return;
         e.preventDefault();
-        page.scrollBy({ top: e.key === "ArrowDown" ? 64 : -64, behavior: e.repeat || matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+        page.scrollBy({ top: (e.key === "ArrowDown" ? 1 : -1) * readingStep(page), behavior: e.repeat || matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
         return;
       }
       if (["ArrowLeft", "ArrowRight", "j", "k"].includes(e.key)) {
