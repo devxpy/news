@@ -647,6 +647,18 @@ function PageScrubber({ list, current, rail, render, commit, offsets }) {
     )
   );
 }
+function printThrough({ face, flap }, top) {
+  const ink = face.cloneNode(true);
+  ink.className = "leaf ink";
+  ink.setAttribute("inert", "");
+  ink.setAttribute("aria-hidden", "true");
+  const paper = ink.querySelector("article");
+  paper.removeAttribute("id");
+  paper.removeAttribute("data-id");
+  ink.querySelector(".menu")?.remove();
+  flap.replaceChildren(ink);
+  paper.scrollTop = top;
+}
 function bendSheet({ grip, w, h, mask, face, flap, ridge }, p, fold = 1) {
   const lift = Math.sin(Math.PI * p), k = (0.5 - grip) * 0.76 * lift * w / h;
   const c = (1 - p) * w - k * h / 2, dx = c - w, r = 2 * k / (1 + k * k);
@@ -713,7 +725,9 @@ function ScrubFlip({ from, desired, render, list, offsets, finish }) {
       let sheet = sheets.current.get(n);
       if (!sheet) {
         sheet = { w, h, grip: 0.86 + 0.04 * (n % 3), mask, face: mask.children[0], flap: mask.children[1], ridge: mask.children[2] };
-        mask.querySelector("article").scrollTop = offsets.current.get(list[n].url) || 0;
+        const top = offsets.current.get(list[n].url) || 0;
+        mask.querySelector("article").scrollTop = top;
+        if (visible.length <= 3) printThrough(sheet, top);
       }
       next.set(n, sheet);
     });
@@ -773,6 +787,7 @@ function bindTurn(el, index, commit, offset, exitIssue, sound) {
     front.classList.add("turning");
     under.classList.add("under");
     el.classList.add("inMotion");
+    if (!reduce.matches && face.cloneNode) printThrough(turn, face.querySelector("article").scrollTop);
     paint(0);
     return true;
   }
@@ -812,6 +827,7 @@ function bindTurn(el, index, commit, offset, exitIssue, sound) {
       return;
     }
     const { mask, face, flap, ridge, front, under } = turn;
+    flap.replaceChildren?.();
     for (const n of [mask, face, flap, ridge]) n.removeAttribute("style");
     front.classList.remove("turning");
     under.classList.remove("under");
