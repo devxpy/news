@@ -1,0 +1,128 @@
+
+const { useState: state, useEffect, useRef } = React, data = JSON.parse(document.getElementById("posts").textContent);
+const external = { target: "_blank", rel: "noreferrer" };
+function Icon({ i, s = 20, fill = false }) {
+  return /* @__PURE__ */ React.createElement("svg", { width: s, height: s, stroke: "currentColor", strokeWidth: "1.9", strokeLinecap: "round", strokeLinejoin: "round", fill: fill ? "currentColor" : "none", "aria-hidden": "true" }, /* @__PURE__ */ React.createElement("use", { href: "#i-" + i }));
+}
+function Avatar({ url, name = "", s = 40 }) {
+  return /* @__PURE__ */ React.createElement("span", { className: "avatar", style: { width: s, height: s } }, Array.from(name)[0], url && /* @__PURE__ */ React.createElement("img", { loading: "lazy", src: url, alt: "", onError: (e) => e.currentTarget.hidden = true }));
+}
+function Badge() {
+  return /* @__PURE__ */ React.createElement("svg", { width: "18", height: "18", viewBox: "0 0 24 24" }, /* @__PURE__ */ React.createElement("path", { fill: "#1d9bf0", d: "M12 0l3 2 3.6.3 1.5 3.3L23 8l-.5 4L23 16l-3 2.4-1.4 3.2-3.6.4-3 2-3-2-3.6-.4L4 18.4 1 16l.5-4L1 8l3-2.4 1.4-3.3L9 2z" }), /* @__PURE__ */ React.createElement("path", { d: "m7 12 3.3 3.2 6.8-7", fill: "none", stroke: "#000", strokeWidth: "2.4" }));
+}
+function Byline({ n: [name, user, date, verified, img], quote = false }) {
+  return /* @__PURE__ */ React.createElement("div", { className: "byline" }, quote && /* @__PURE__ */ React.createElement(Avatar, { s: 24, url: img, name }), /* @__PURE__ */ React.createElement("b", null, name), verified && /* @__PURE__ */ React.createElement(Badge, null), /* @__PURE__ */ React.createElement("span", null, user), /* @__PURE__ */ React.createElement("span", null, "\xB7"), /* @__PURE__ */ React.createElement("time", null, date));
+}
+function Text({ value, lines }) {
+  if (!value) return null;
+  return /* @__PURE__ */ React.createElement("div", { className: "txt", dir: "auto", style: lines ? { "--lines": Math.ceil(lines / 20) } : void 0 }, value.split(/(@[a-zA-Z0-9_]+|#[\p{L}\d_]+|https?:\/\/\S+|(?:www\.)?[\w.-]+\.(?:com|org|ai|io|net)\/\S+)/gu).map((part, i) => i % 2 ? /* @__PURE__ */ React.createElement("span", { className: "blue", key: i }, part) : part));
+}
+function Media({ p, q = false }) {
+  const list = p.media.filter((m) => !!m[3] === q && !(m[1] === 62 && p.names.length > 2));
+  if (!list.length) return null;
+  let [url, width, height] = list[0], video = p.video && p.media[0] === list[0], multi = list.length > 1;
+  return /* @__PURE__ */ React.createElement("div", { className: "media" + (multi ? " multi" : "") + (video ? " video" : ""), style: { width: multi || width > 490 ? "100%" : width + 2, aspectRatio: multi ? "518 / " + Math.min(520, height || 390) : (width || 516) + 2 + " / " + ((height || 290) + 2) } }, list.map(([src, w, h], i) => /* @__PURE__ */ React.createElement("img", { key: i, loading: "lazy", src, style: multi ? { width: w } : void 0, alt: video ? "Play video on X" : "View image on X", onError: (e) => e.currentTarget.classList.add("failed") })), video && /* @__PURE__ */ React.createElement("span", { className: "play" }, /* @__PURE__ */ React.createElement(Icon, { i: "play", fill: true, s: 25 })), p.card && /* @__PURE__ */ React.createElement("span", { className: "caption" }, p.card));
+}
+function ArticlePreview({ value }) {
+  const [kind, title, ...body] = value.split("\n");
+  return /* @__PURE__ */ React.createElement("div", { className: "articlePreview" }, /* @__PURE__ */ React.createElement("small", null, kind), /* @__PURE__ */ React.createElement("b", null, title), /* @__PURE__ */ React.createElement("div", null, body.join(" ")));
+}
+function Preview({ value }) {
+  const arr = value.split("\n"), idx = arr.findIndex((t) => /^[\d,.]+ votes?/.test(t));
+  if (idx > 0) return /* @__PURE__ */ React.createElement("div", { className: "poll" }, arr.slice(0, idx).map((v, i) => v.endsWith("%") ? null : /* @__PURE__ */ React.createElement("div", { key: i }, v, " ", arr[i + 1]?.endsWith("%") ? arr[i + 1] : "")), /* @__PURE__ */ React.createElement("span", { className: "muted" }, arr.slice(idx).join(" ")));
+  return /* @__PURE__ */ React.createElement("div", { className: "preview" }, /* @__PURE__ */ React.createElement("span", { className: "muted" }, arr[0]), /* @__PURE__ */ React.createElement("div", null, arr[1]), /* @__PURE__ */ React.createElement("div", { className: "muted" }, arr.slice(2).join(" ")));
+}
+function Sources({ p }) {
+  const items = p.summaries;
+  if (!items) return null;
+  function entry(s, i) {
+    return /* @__PURE__ */ React.createElement("div", { className: "brief", key: i }, /* @__PURE__ */ React.createElement("div", { className: "briefHead" }, /* @__PURE__ */ React.createElement("strong", null, s.kind), /* @__PURE__ */ React.createElement("a", { href: s.url || p.url, ...external }, s.domain.replace(/^www\./, "") || "Post on X", " \u2197")), s.title && /* @__PURE__ */ React.createElement("div", { className: "paperTitle" }, s.title), /* @__PURE__ */ React.createElement("div", null, s.text));
+  }
+  return /* @__PURE__ */ React.createElement("div", { className: "briefs" }, entry(items[0], 0), items.length > 1 && /* @__PURE__ */ React.createElement("details", null, /* @__PURE__ */ React.createElement("summary", null, items.length - 1, " more ", items.length === 2 ? "summary" : "summaries"), items.slice(1).map(entry)));
+}
+function Card({ p, marked, bookmark, copy }) {
+  let thumb = p.media.find((x) => x[3] && x[1] === 99), [open, set] = state(false), [main, quote] = p.names;
+  return /* @__PURE__ */ React.createElement("article", { "data-id": p.url.split("/").pop(), style: { "--estimate": (p.height || 350) + "px" } }, p.ctx && /* @__PURE__ */ React.createElement("div", { className: "ctx" }, /* @__PURE__ */ React.createElement(Icon, { i: "repeat-2", s: 16 }), p.ctx), /* @__PURE__ */ React.createElement("div", { className: "row" }, /* @__PURE__ */ React.createElement("a", { href: p.url, ...external }, /* @__PURE__ */ React.createElement(Avatar, { name: main[0], url: main[4] })), /* @__PURE__ */ React.createElement("div", { className: "body" }, /* @__PURE__ */ React.createElement("div", { className: "heading", style: { marginBottom: p.height && [78, 94, 92, 108].includes(p.height - p.lines[0] - (p.more ? 20 : 0) - (p.media[0]?.[2] || 0)) ? 2 : 4 } }, /* @__PURE__ */ React.createElement("a", { href: p.url, ...external, title: p.utc }, /* @__PURE__ */ React.createElement(Byline, { n: main })), /* @__PURE__ */ React.createElement("button", { title: "More", onClick: () => set(!open) }, /* @__PURE__ */ React.createElement(Icon, { i: "ellipsis", s: 18 })), open && /* @__PURE__ */ React.createElement("div", { className: "menu", onClick: () => set(false) }, /* @__PURE__ */ React.createElement("a", { href: p.url, ...external }, "Open on X"), /* @__PURE__ */ React.createElement("button", { onClick: () => copy(p.url) }, "Copy link"), /* @__PURE__ */ React.createElement("button", { onClick: () => bookmark(p.url) }, marked ? "Remove bookmark" : "Bookmark locally"))), /* @__PURE__ */ React.createElement("a", { className: "content", href: p.url, ...external }, p.tags.map((t) => /* @__PURE__ */ React.createElement("div", { className: "tag", key: t }, t)), p.reply && /* @__PURE__ */ React.createElement("div", { className: "muted" }, p.reply), /* @__PURE__ */ React.createElement(Text, { value: p.texts[0], lines: p.lines[0] }), p.grok && /* @__PURE__ */ React.createElement("div", { className: "grokcard" }, /* @__PURE__ */ React.createElement("div", null, p.grok)), p.more && !p.grok && /* @__PURE__ */ React.createElement("div", { className: "blue" }, "Read full post on X"), /* @__PURE__ */ React.createElement(Media, { p }), p.article && !quote && /* @__PURE__ */ React.createElement(ArticlePreview, { value: p.article }), p.card && !p.media.length && /* @__PURE__ */ React.createElement(Preview, { value: p.card }), quote && /* @__PURE__ */ React.createElement("div", { className: "quote" + (thumb ? " thumb" : "") }, thumb && /* @__PURE__ */ React.createElement("img", { src: thumb[0], loading: "lazy", alt: "" }), /* @__PURE__ */ React.createElement(Byline, { n: quote, quote: true }), /* @__PURE__ */ React.createElement(Text, { value: p.texts[1], lines: p.lines[1] }), !thumb && /* @__PURE__ */ React.createElement(Media, { p, q: true }), p.article && /* @__PURE__ */ React.createElement(ArticlePreview, { value: p.article }), p.names.slice(2).map((n, j) => /* @__PURE__ */ React.createElement("div", { key: j, className: "quote nested" }, p.media.find((m) => m[1] === 62) && /* @__PURE__ */ React.createElement("img", { loading: "lazy", src: p.media.find((m) => m[1] === 62)[0], alt: "" }), /* @__PURE__ */ React.createElement(Byline, { n, quote: true }), /* @__PURE__ */ React.createElement(Text, { value: p.texts[j + 2], lines: p.lines[j + 2] })))), p.note && /* @__PURE__ */ React.createElement("div", { className: "note" }, /* @__PURE__ */ React.createElement("b", null, "Readers added context"), /* @__PURE__ */ React.createElement(Text, { value: p.note })), p.source && !p.article && /* @__PURE__ */ React.createElement("div", { className: "muted" }, "From ", p.source), !quote && !p.article && !p.media.length && !p.texts[0] && /* @__PURE__ */ React.createElement("span", { className: "blue" }, "Open post on X")), /* @__PURE__ */ React.createElement(Sources, { p }), /* @__PURE__ */ React.createElement("div", { className: "actions" }, ["message-circle", "repeat-2", "heart"].map((i, k) => /* @__PURE__ */ React.createElement("span", { key: i, title: ["Replies", "Reposts", "Likes"][k] }, /* @__PURE__ */ React.createElement(Icon, { i, s: 17 }), p.counts[k] || "0")), /* @__PURE__ */ React.createElement("button", { className: marked ? "blue" : "", title: "Bookmark locally", "aria-pressed": marked, onClick: () => bookmark(p.url) }, /* @__PURE__ */ React.createElement(Icon, { i: "bookmark", fill: marked, s: 18 })), /* @__PURE__ */ React.createElement("button", { "aria-label": "Copy link", title: "Copy link", onClick: () => copy(p.url) }, /* @__PURE__ */ React.createElement(Icon, { i: "upload", s: 17 }))))));
+}
+const topics = ["All topics", "AI & ML", "Development", "Hardware", "Robotics & space", "Security & cloud", "Apps & products"];
+const fmt = (n) => n.toLocaleString("en-US");
+const searchable = data.map((p) => [p.url, p.ctx, ...p.texts, ...p.names.flatMap((n) => n.slice(0, 2)), p.card, p.article, p.grok, p.utc, ...(p.summaries || []).flatMap((s) => [s.title, s.text, s.url])].join(" ").toLowerCase());
+const dates = [...new Set(data.filter((p) => !p.older).map((p) => p.utc.slice(0, 10)))].sort().reverse();
+const dateName = (d) => new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+function App() {
+  const [type, setType] = state(""), [query, setQuery] = state(""), [view, setView] = state("Tech updates"), [limit, setLimit] = state(35), [topic, setTopic] = state("All topics"), [day, setDay] = state(""), [toast, tell] = state(""), [saved, save] = state(() => {
+    try {
+      return JSON.parse(localStorage.getItem("publicTechSaved") || "[]");
+    } catch {
+      return [];
+    }
+  });
+  const bottom = useRef(null), timer = useRef(null);
+  const notify = (t) => {
+    tell(t);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => tell(""), 2200);
+  };
+  const copy = async (u) => {
+    try {
+      await navigator.clipboard.writeText(u);
+      notify("Link copied");
+    } catch {
+      window.prompt("Copy link", u);
+    }
+  };
+  const bookmark = (u) => {
+    const next = saved.includes(u) ? saved.filter((v) => v !== u) : saved.concat(u);
+    save(next);
+    try {
+      localStorage.setItem("publicTechSaved", JSON.stringify(next));
+    } catch {
+    }
+    notify(next.includes(u) ? "Bookmarked locally" : "Bookmark removed");
+  };
+  const reset = () => {
+    setLimit(35);
+    window.scrollTo(0, 0);
+  };
+  const select = (v) => {
+    setView(v);
+    setType("");
+    setTopic("All topics");
+    setDay("");
+    reset();
+  };
+  const clear = () => {
+    setQuery("");
+    select(view);
+  };
+  const tech = view === "Tech updates";
+  const base = React.useMemo(() => {
+    let q = query.trim().toLowerCase();
+    return data.filter((p, i) => (tech ? p.tech && !p.older : view === "Bookmarks" ? saved.includes(p.url) : true) && (!type || (type === "papers" ? p.summaries?.some((s) => s.paper) : p.summaries)) && (!day || (day === "Older" ? p.older : !p.older && p.utc.slice(0, 10) === day)) && (!q || searchable[i].includes(q)));
+  }, [query, view, saved, day, type]);
+  const list = topic === "All topics" ? base : base.filter((p) => p.topics.includes(topic));
+  useEffect(() => {
+    const observer = new IntersectionObserver((es) => {
+      if (es[0].isIntersecting && limit < list.length) setLimit((n) => n + 35);
+    }, { rootMargin: "1400px" });
+    observer.observe(bottom.current);
+    return () => observer.disconnect();
+  }, [list.length, limit]);
+  const pick = (t) => {
+    setTopic(t);
+    reset();
+  };
+  const search = /* @__PURE__ */ React.createElement("label", null, /* @__PURE__ */ React.createElement(Icon, { i: "search", s: 17 }), /* @__PURE__ */ React.createElement("input", { type: "search", placeholder: "Search posts or people", "aria-label": "Search posts or people", value: query, onChange: (e) => {
+    setQuery(e.target.value);
+    reset();
+  } }));
+  const chooseDate = /* @__PURE__ */ React.createElement("select", { "aria-label": "Date", value: day, onChange: (e) => {
+    setDay(e.target.value);
+    reset();
+  } }, /* @__PURE__ */ React.createElement("option", { value: "" }, "All dates"), dates.map((d) => /* @__PURE__ */ React.createElement("option", { value: d, key: d }, dateName(d))), !tech && /* @__PURE__ */ React.createElement("option", null, "Older"));
+  return /* @__PURE__ */ React.createElement("div", { className: "shell" }, /* @__PURE__ */ React.createElement("main", null, /* @__PURE__ */ React.createElement("header", null, ["Tech updates", "All posts", "Bookmarks"].map((t) => /* @__PURE__ */ React.createElement("button", { key: t, "aria-pressed": view === t, className: view === t ? "active" : "", onClick: () => select(t) }, t))), /* @__PURE__ */ React.createElement("div", { className: "compact" }, search), /* @__PURE__ */ React.createElement("div", { className: "summary" }, /* @__PURE__ */ React.createElement("span", { "aria-live": "polite" }, fmt(list.length), " ", list.length === 1 ? "post" : "posts"), /* @__PURE__ */ React.createElement("select", { "aria-label": "Content", value: type, onChange: (e) => {
+    setType(e.target.value);
+    reset();
+  } }, /* @__PURE__ */ React.createElement("option", { value: "" }, "All types"), /* @__PURE__ */ React.createElement("option", { value: "papers" }, "Papers"), /* @__PURE__ */ React.createElement("option", { value: "summaries" }, "Summaries")), tech && /* @__PURE__ */ React.createElement("select", { className: "compact", "aria-label": "Topic", value: topic, onChange: (e) => pick(e.target.value) }, topics.map((t) => /* @__PURE__ */ React.createElement("option", { key: t }, t))), chooseDate), list.slice(0, limit).map((p) => /* @__PURE__ */ React.createElement(Card, { key: p.url, p, copy, bookmark, marked: saved.includes(p.url) })), /* @__PURE__ */ React.createElement("div", { ref: bottom, className: "end" }, !list.length ? view === "Bookmarks" && !saved.length ? "Bookmark a post to save it here." : "No matching posts" : limit >= list.length ? "End of archive" : "Loading\u2026", !list.length && (query || type || day || topic !== topics[0]) && /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("button", { className: "blue", onClick: clear }, "Clear filters")))), /* @__PURE__ */ React.createElement("aside", null, search, /* @__PURE__ */ React.createElement("section", { className: "topics" }, /* @__PURE__ */ React.createElement("h2", null, tech ? "Topics" : "Archive"), tech ? topics.map((t) => /* @__PURE__ */ React.createElement("button", { key: t, "aria-pressed": topic === t, onClick: () => pick(t) }, t, /* @__PURE__ */ React.createElement("span", null, fmt(t === topics[0] ? base.length : base.filter((p) => p.topics.includes(t)).length)))) : /* @__PURE__ */ React.createElement("p", null, view === "Bookmarks" ? "Bookmarks are saved in this browser." : "All " + fmt(data.length) + " archived posts, including " + fmt(data.filter((p) => p.older).length) + " older posts.")), /* @__PURE__ */ React.createElement("footer", null, "Last 72 hours \xB7 UTC", /* @__PURE__ */ React.createElement("br", null), tech ? "Tech updates focuses on releases, research and engineering news. Promotions and testimonials stay in All posts. " : "Post links open on X.")), toast && /* @__PURE__ */ React.createElement("div", { className: "toast" }, toast));
+}
+ReactDOM.createRoot(document.getElementById("root")).render(/* @__PURE__ */ React.createElement(App, null));
