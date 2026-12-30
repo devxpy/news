@@ -236,7 +236,6 @@ body:has(.shelfOpen),.shelfPreview{background:radial-gradient(ellipse at 50% 20%
 .ridge{inset:0 0 0 auto;width:min(18%,95px);transform-origin:right;background:linear-gradient(90deg,transparent,#83603313 23%,#fff9eb55 58%,#fffdf5ad 74%,#b69d7566 96%,#70533199)}
 .turning .mask{box-shadow:6px 0 17px -5px #39240355}
 .deck.inMotion{cursor:grabbing;user-select:none;-webkit-user-select:none}
-@media(pointer:fine){.deck .content{cursor:grab;user-select:none}}
 @media(prefers-reduced-motion:reduce){.turning .reverse,.turning .ridge{display:none}}
 @media(max-width:520px){.binding{margin-inline:4px 6px}}
 @media(any-pointer:coarse){.grain{display:none}}
@@ -264,7 +263,6 @@ body:has(.shelfOpen),.shelfPreview{background:radial-gradient(ellipse at 50% 20%
 .soundSwitch span{display:flex;align-items:center;gap:7px;font:italic 14px Georgia,serif;color:#704f39}
 .soundSwitch span:after{content:"";width:34px;height:20px;border-radius:12px;background:radial-gradient(circle at 10px 50%,#fff9ea 7px,transparent 8px),#978b77}
 .soundSwitch[aria-checked=true] span:after{background:radial-gradient(circle at 24px 50%,#fff9ea 7px,transparent 8px),#793425}
-.content{cursor:pointer}
 .cardTarget{display:block}
 .outbound{vertical-align:baseline;cursor:pointer}
 .outbound:hover,.outbound:focus-visible,.cardTarget:hover{text-decoration:underline}
