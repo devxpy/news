@@ -17,3 +17,9 @@
 !/public/issues/????-??-??.tech.json
 !/public/favicon.ico
 !/public/apple-touch-icon.png
+!/public/manifest.webmanifest
+!/public/dispatch-192.png
+!/public/dispatch-512.png
+!/public/sw.js
+!/public/updates.json
+!/worker.js

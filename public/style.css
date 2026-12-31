@@ -573,3 +573,13 @@ main:not(.cardMode) .actions{margin-bottom:-6px}
  main:not(.cardMode) .compact label{margin-top:6px;margin-bottom:0;height:38px}
 }
 @media(min-width:1000px){aside{top:12px;max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain}}
+
+.alerts{font:14px/1.4 system-ui,sans-serif;margin:12px auto;color:var(--gray)}
+.alerts button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;color:inherit;padding:8px 14px;border:1px solid currentColor;border-radius:24px}
+.alerts button:hover,.alerts button[aria-pressed=true]{color:#1d9bf0}
+.stand .alerts{color:#e4bf87;margin:0 auto 10px;text-align:center;font:15px/1.4 Georgia,serif}
+.stand .alerts button{border-color:#c49a5f70;background:#2a130e55}
+.stand .alerts button:hover,.stand .alerts button[aria-pressed=true]{color:#ffebc4;background:#ae763739}
+.alerts [role=status]{max-width:340px;margin:6px auto}
+.eventLabel{font:600 11px/1.5 system-ui,sans-serif;letter-spacing:.13em;text-transform:uppercase;color:#61b9ed;margin:6px 0}
+.cardMode .eventLabel{color:#8d482d}

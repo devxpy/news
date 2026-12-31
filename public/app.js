@@ -505,9 +505,9 @@ function Card({ p, marked, bookmark, copy, book }) {
   const destination = cardLink(p);
   const nestedImage = p.media.find((m) => m[1] === 62)?.[0];
   let thumb = p.media.find((x) => x[3] && x[1] === 99), [open, set] = state(false), [main, quote] = p.names;
-  return /* @__PURE__ */ React.createElement("article", { "data-id": p.url.split("/").pop(), style: { "--estimate": (p.height || 350) + "px" } }, book && /* @__PURE__ */ React.createElement("div", { className: "folio" }, /* @__PURE__ */ React.createElement("i", { "aria-hidden": "true" }, "\u2766"), /* @__PURE__ */ React.createElement("button", { title: marked ? "Remove bookmark" : "Bookmark this page", "aria-pressed": marked, className: "ribbon", onClick: () => bookmark(p.url) }, /* @__PURE__ */ React.createElement(Icon, { i: "bookmark", fill: marked, s: 15 }))), p.ctx && /* @__PURE__ */ React.createElement("div", { className: "ctx" }, /* @__PURE__ */ React.createElement(Icon, { i: "repeat-2", s: 16 }), p.ctx), /* @__PURE__ */ React.createElement("div", { className: "row" }, /* @__PURE__ */ React.createElement("a", { href: profileURL(main[1]), "aria-label": main[1] + " profile", ...external }, /* @__PURE__ */ React.createElement(Avatar, { name: main[0], url: main[4] })), /* @__PURE__ */ React.createElement("div", { className: "body" }, /* @__PURE__ */ React.createElement("div", { className: "heading", style: { marginBottom: p.height && [78, 94, 92, 108].includes(p.height - p.lines[0] - (p.more ? 20 : 0) - (p.media[0]?.[2] || 0)) ? 2 : 4 } }, /* @__PURE__ */ React.createElement(Byline, { n: main, utc: p.utc, post: p.url }), /* @__PURE__ */ React.createElement("button", { title: "More", onClick: () => set(!open) }, /* @__PURE__ */ React.createElement(Icon, { i: "ellipsis", s: 18 })), open && /* @__PURE__ */ React.createElement("div", { className: "menu", onClick: () => set(false) }, /* @__PURE__ */ React.createElement("a", { href: p.url, ...external }, "Open on X"), /* @__PURE__ */ React.createElement("button", { onClick: () => copy(p.url) }, "Copy link"), /* @__PURE__ */ React.createElement("button", { onClick: () => bookmark(p.url) }, marked ? "Remove bookmark" : "Bookmark locally"))), /* @__PURE__ */ React.createElement("div", { className: "content" }, p.tags.map((t) => /* @__PURE__ */ React.createElement("div", { className: "tag", key: t }, t)), p.reply && /* @__PURE__ */ React.createElement("div", { className: "muted" }, p.reply), /* @__PURE__ */ React.createElement(Text, { value: p.texts[0], lines: p.lines[0] }), p.grok && /* @__PURE__ */ React.createElement("div", { className: "grokcard" }, /* @__PURE__ */ React.createElement("div", null, p.grok)), p.more && !p.grok && /* @__PURE__ */ React.createElement("a", { className: "blue outbound", href: p.url, ...external }, "Read full post on X"), /* @__PURE__ */ React.createElement(Media, { p, destination }), p.article && !quote && /* @__PURE__ */ React.createElement(ArticlePreview, { value: p.article }), p.card && !p.media.length && (destination ? /* @__PURE__ */ React.createElement("a", { className: "cardTarget", href: destination, ...external }, /* @__PURE__ */ React.createElement(Preview, { value: p.card })) : /* @__PURE__ */ React.createElement(Preview, { value: p.card, unresolved: !!p.source })), quote && /* @__PURE__ */ React.createElement("div", { className: "quote" + (thumb ? " thumb" : "") }, thumb && (thumb[0].includes("/media/") ? /* @__PURE__ */ React.createElement(Photo, { src: thumb[0] }) : /* @__PURE__ */ React.createElement("img", { src: thumb[0], loading: "lazy", alt: "" })), /* @__PURE__ */ React.createElement(Byline, { n: quote, quote: true }), /* @__PURE__ */ React.createElement(Text, { value: p.texts[1], lines: p.lines[1] }), !thumb && /* @__PURE__ */ React.createElement(Media, { p, q: true, destination }), p.article && /* @__PURE__ */ React.createElement(ArticlePreview, { value: p.article }), p.names.slice(2).map((n, j) => /* @__PURE__ */ React.createElement("div", { key: j, className: "quote nested" }, nestedImage && (nestedImage.includes("/media/") ? /* @__PURE__ */ React.createElement(Photo, { src: nestedImage }) : /* @__PURE__ */ React.createElement("img", { src: nestedImage, loading: "lazy", alt: "" })), /* @__PURE__ */ React.createElement(Byline, { n, quote: true }), /* @__PURE__ */ React.createElement(Text, { value: p.texts[j + 2], lines: p.lines[j + 2] })))), p.note && /* @__PURE__ */ React.createElement("div", { className: "note" }, /* @__PURE__ */ React.createElement("b", null, "Readers added context"), /* @__PURE__ */ React.createElement(Text, { value: p.note })), p.source && !p.article && /* @__PURE__ */ React.createElement("div", { className: "muted" }, destination ? /* @__PURE__ */ React.createElement("a", { className: "outbound", href: destination, ...external }, "From ", p.source, " \u2197") : /* @__PURE__ */ React.createElement(React.Fragment, null, "From ", p.source, " \xB7 ", /* @__PURE__ */ React.createElement("a", { className: "outbound", href: p.url, ...external }, "View post on X"))), !quote && !p.article && !p.media.length && !p.texts[0] && /* @__PURE__ */ React.createElement("span", { className: "blue" }, "Open post on X")), /* @__PURE__ */ React.createElement(Sources, { p }), /* @__PURE__ */ React.createElement("div", { className: "actions" }, ["message-circle", "repeat-2", "heart"].map((i, k) => /* @__PURE__ */ React.createElement("span", { key: i, title: ["Replies", "Reposts", "Likes"][k] }, /* @__PURE__ */ React.createElement(Icon, { i, s: 17 }), p.counts[k] || "0")), /* @__PURE__ */ React.createElement("button", { className: marked ? "blue" : "", title: "Bookmark locally", "aria-pressed": marked, onClick: () => bookmark(p.url) }, /* @__PURE__ */ React.createElement(Icon, { i: "bookmark", fill: marked, s: 18 })), /* @__PURE__ */ React.createElement("button", { "aria-label": "Share post", title: "Share post", onClick: () => sharePost(p.url, copy) }, /* @__PURE__ */ React.createElement(Icon, { i: "upload", s: 17 }))))));
+  return /* @__PURE__ */ React.createElement("article", { "data-id": p.url.split("/").pop(), style: { "--estimate": (p.height || 350) + "px" } }, book && /* @__PURE__ */ React.createElement("div", { className: "folio" }, /* @__PURE__ */ React.createElement("i", { "aria-hidden": "true" }, "\u2766"), /* @__PURE__ */ React.createElement("button", { title: marked ? "Remove bookmark" : "Bookmark this page", "aria-pressed": marked, className: "ribbon", onClick: () => bookmark(p.url) }, /* @__PURE__ */ React.createElement(Icon, { i: "bookmark", fill: marked, s: 15 }))), p.ctx && /* @__PURE__ */ React.createElement("div", { className: "ctx" }, /* @__PURE__ */ React.createElement(Icon, { i: "repeat-2", s: 16 }), p.ctx), /* @__PURE__ */ React.createElement("div", { className: "row" }, /* @__PURE__ */ React.createElement("a", { href: profileURL(main[1]), "aria-label": main[1] + " profile", ...external }, /* @__PURE__ */ React.createElement(Avatar, { name: main[0], url: main[4] })), /* @__PURE__ */ React.createElement("div", { className: "body" }, /* @__PURE__ */ React.createElement("div", { className: "heading", style: { marginBottom: p.height && [78, 94, 92, 108].includes(p.height - p.lines[0] - (p.more ? 20 : 0) - (p.media[0]?.[2] || 0)) ? 2 : 4 } }, /* @__PURE__ */ React.createElement(Byline, { n: main, utc: p.utc, post: p.url }), /* @__PURE__ */ React.createElement("button", { title: "More", onClick: () => set(!open) }, /* @__PURE__ */ React.createElement(Icon, { i: "ellipsis", s: 18 })), open && /* @__PURE__ */ React.createElement("div", { className: "menu", onClick: () => set(false) }, /* @__PURE__ */ React.createElement("a", { href: p.url, ...external }, "Open on X"), /* @__PURE__ */ React.createElement("button", { onClick: () => copy(p.url) }, "Copy link"), /* @__PURE__ */ React.createElement("button", { onClick: () => bookmark(p.url) }, marked ? "Remove bookmark" : "Bookmark locally"))), /* @__PURE__ */ React.createElement("div", { className: "content" }, p.topics.includes("Events") && /* @__PURE__ */ React.createElement("div", { className: "eventLabel" }, "Event"), p.tags.map((t) => /* @__PURE__ */ React.createElement("div", { className: "tag", key: t }, t)), p.reply && /* @__PURE__ */ React.createElement("div", { className: "muted" }, p.reply), /* @__PURE__ */ React.createElement(Text, { value: p.texts[0], lines: p.lines[0] }), p.grok && /* @__PURE__ */ React.createElement("div", { className: "grokcard" }, /* @__PURE__ */ React.createElement("div", null, p.grok)), p.more && !p.grok && /* @__PURE__ */ React.createElement("a", { className: "blue outbound", href: p.url, ...external }, "Read full post on X"), /* @__PURE__ */ React.createElement(Media, { p, destination }), p.article && !quote && /* @__PURE__ */ React.createElement(ArticlePreview, { value: p.article }), p.card && !p.media.length && (destination ? /* @__PURE__ */ React.createElement("a", { className: "cardTarget", href: destination, ...external }, /* @__PURE__ */ React.createElement(Preview, { value: p.card })) : /* @__PURE__ */ React.createElement(Preview, { value: p.card, unresolved: !!p.source })), quote && /* @__PURE__ */ React.createElement("div", { className: "quote" + (thumb ? " thumb" : "") }, thumb && (thumb[0].includes("/media/") ? /* @__PURE__ */ React.createElement(Photo, { src: thumb[0] }) : /* @__PURE__ */ React.createElement("img", { src: thumb[0], loading: "lazy", alt: "" })), /* @__PURE__ */ React.createElement(Byline, { n: quote, quote: true }), /* @__PURE__ */ React.createElement(Text, { value: p.texts[1], lines: p.lines[1] }), !thumb && /* @__PURE__ */ React.createElement(Media, { p, q: true, destination }), p.article && /* @__PURE__ */ React.createElement(ArticlePreview, { value: p.article }), p.names.slice(2).map((n, j) => /* @__PURE__ */ React.createElement("div", { key: j, className: "quote nested" }, nestedImage && (nestedImage.includes("/media/") ? /* @__PURE__ */ React.createElement(Photo, { src: nestedImage }) : /* @__PURE__ */ React.createElement("img", { src: nestedImage, loading: "lazy", alt: "" })), /* @__PURE__ */ React.createElement(Byline, { n, quote: true }), /* @__PURE__ */ React.createElement(Text, { value: p.texts[j + 2], lines: p.lines[j + 2] })))), p.note && /* @__PURE__ */ React.createElement("div", { className: "note" }, /* @__PURE__ */ React.createElement("b", null, "Readers added context"), /* @__PURE__ */ React.createElement(Text, { value: p.note })), p.source && !p.article && /* @__PURE__ */ React.createElement("div", { className: "muted" }, destination ? /* @__PURE__ */ React.createElement("a", { className: "outbound", href: destination, ...external }, "From ", p.source, " \u2197") : /* @__PURE__ */ React.createElement(React.Fragment, null, "From ", p.source, " \xB7 ", /* @__PURE__ */ React.createElement("a", { className: "outbound", href: p.url, ...external }, "View post on X"))), !quote && !p.article && !p.media.length && !p.texts[0] && /* @__PURE__ */ React.createElement("span", { className: "blue" }, "Open post on X")), /* @__PURE__ */ React.createElement(Sources, { p }), /* @__PURE__ */ React.createElement("div", { className: "actions" }, ["message-circle", "repeat-2", "heart"].map((i, k) => /* @__PURE__ */ React.createElement("span", { key: i, title: ["Replies", "Reposts", "Likes"][k] }, /* @__PURE__ */ React.createElement(Icon, { i, s: 17 }), p.counts[k] || "0")), /* @__PURE__ */ React.createElement("button", { className: marked ? "blue" : "", title: "Bookmark locally", "aria-pressed": marked, onClick: () => bookmark(p.url) }, /* @__PURE__ */ React.createElement(Icon, { i: "bookmark", fill: marked, s: 18 })), /* @__PURE__ */ React.createElement("button", { "aria-label": "Share post", title: "Share post", onClick: () => sharePost(p.url, copy) }, /* @__PURE__ */ React.createElement(Icon, { i: "upload", s: 17 }))))));
 }
-const topics = ["All topics", "AI & ML", "Development", "Hardware", "Robotics & space", "Security & cloud", "Apps & products"];
+const topics = ["All topics", "Events", "AI & ML", "Development", "Hardware", "Robotics & space", "Security & cloud", "Apps & products"];
 const fmt = (n) => n.toLocaleString("en-US");
 const searchIndex = (data) => data.map((p) => [p.url, p.ctx, ...p.texts, ...p.names.flatMap((n) => n.slice(0, 2)), p.card, p.article, p.grok, p.utc, ...(p.summaries || []).flatMap((s) => [s.title, s.text, s.url])].join(" ").toLowerCase());
 function localDay(d = /* @__PURE__ */ new Date()) {
@@ -567,9 +567,9 @@ function useIssue(source, issues, day, tech, stand) {
       if (!Array.isArray(rows) || !rows.every((p) => p.url && p.utc && p.names?.length && Array.isArray(p.texts) && Array.isArray(p.topics) && (!tech || p.tech))) throw Error("Invalid issue");
       return rows;
     })).then((parts) => {
-      if (active) setResult({ selection, rows: parts.flat().filter((p) => localDay(new Date(p.utc)) === day).sort((a, b) => b.utc.localeCompare(a.utc)) });
+      if (active) setResult({ selection, day, tech, rows: parts.flat().filter((p) => localDay(new Date(p.utc)) === day).sort((a, b) => b.utc.localeCompare(a.utc)) });
     }).catch(() => {
-      if (active) setResult({ selection, error: true });
+      if (active) setResult((old) => old?.rows && old.day === day && old.tech === tech ? old : { selection, error: true });
     }).finally(() => clearTimeout(timeout));
     return () => {
       active = false;
@@ -577,7 +577,7 @@ function useIssue(source, issues, day, tech, stand) {
       controller.abort();
     };
   }, [selection]);
-  const current = selection && result?.selection === selection ? result : null;
+  const current = selection && (result?.selection === selection || result?.rows && result.day === day && result.tech === tech) ? result : null;
   return { data: embedded ? source : current?.rows || emptyRows, loading: !!selection && !current, error: current?.error, retry };
 }
 function useToday() {
@@ -600,7 +600,7 @@ function useToday() {
   return today;
 }
 const dateName = (d) => (/* @__PURE__ */ new Date(d + "T12:00:00")).toLocaleDateString("en-US", { month: "short", day: "numeric", year: d.slice(0, 4) === String((/* @__PURE__ */ new Date()).getFullYear()) ? void 0 : "numeric" });
-const positionKey = "publicTechSaved:reading-v2";
+const positionKey = "xfSaved:reading-v2";
 if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 function historyEntries() {
   try {
@@ -1428,7 +1428,12 @@ function Deck({ list, filters, render, exitIssue }) {
   const rail = useRef(null), offsets = useRef(/* @__PURE__ */ new Map());
   const [active, setActive] = state(0);
   const key = filterKey(filters);
-  const i = Math.min(active, list.length - 1);
+  const anchor = useRef(null);
+  const kept = anchor.current?.list !== list ? list.findIndex((p) => p.url === anchor.current?.url) : -1;
+  const i = kept >= 0 ? kept : Math.min(active, list.length - 1);
+  React.useLayoutEffect(() => {
+    anchor.current = { list, url: list[i]?.url };
+  }, [i, list]);
   const motion = useRef(null);
   function save(index) {
     const page = rail.current?.children[index]?.querySelector("article"), post = list[index];
@@ -1442,8 +1447,8 @@ function Deck({ list, filters, render, exitIssue }) {
   }
   React.useLayoutEffect(() => {
     const last = historyEntries().find((p) => filterKey(p) === key);
-    const index = Math.max(0, list.findIndex((p) => p.url === last?.url));
-    if (last) offsets.current.set(last.url, Math.max(0, 54 - last.top));
+    const index = kept >= 0 ? kept : Math.max(0, list.findIndex((p) => p.url === last?.url));
+    if (last && !offsets.current.has(last.url)) offsets.current.set(last.url, Math.max(0, 54 - last.top));
     setActive(index);
     window.scrollTo(0, 0);
   }, [list]);
@@ -1621,6 +1626,81 @@ function animateIssue(book, main) {
   }
   return finish;
 }
+const canInstall = !embedded && window.isSecureContext && "serviceWorker" in navigator;
+const registration = canInstall ? navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).then(() => navigator.serviceWorker.ready).catch(() => null) : null;
+function Alerts() {
+  const [mode, set] = state("off"), [note, message] = state(""), [busy, wait] = state(false);
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
+  const install = ios && !navigator.standalone && !matchMedia("(display-mode: standalone)").matches;
+  const supported = canInstall && "PushManager" in window && "Notification" in window;
+  async function sync(sub, remove = false) {
+    const res = await fetch("/api/alerts", { method: remove ? "DELETE" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }), redirect: "error", credentials: "omit", signal: AbortSignal.timeout(15e3) });
+    if (!res.ok) throw Error("Registration unavailable");
+  }
+  useEffect(() => {
+    if (!supported || install) return;
+    let live = true;
+    registration.then(async (reg) => {
+      const sub = await reg?.pushManager.getSubscription();
+      if (sub && live) {
+        set("on");
+        try {
+          await sync(sub);
+        } catch {
+          if (live) {
+            set("retry");
+            message("Connection failed. Tap to reconnect.");
+          }
+        }
+      }
+    }).catch(() => {
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (!canInstall || !install && !supported) return null;
+  async function toggle() {
+    if (install) {
+      message("In Safari, tap Share \u2192 Add to Home Screen. Open The Dispatch there to enable alerts.");
+      return;
+    }
+    wait(true);
+    message("");
+    try {
+      if (mode !== "on" && await Notification.requestPermission() !== "granted") {
+        message("Allow notifications in your browser or device settings to receive updates.");
+        return;
+      }
+      const reg = await registration;
+      if (!reg) throw Error();
+      let sub = await reg.pushManager.getSubscription();
+      if (mode === "on") {
+        if (sub) {
+          await sync(sub, true);
+          await sub.unsubscribe();
+        }
+        set("off");
+        message("Alerts turned off.");
+      } else {
+        if (!sub) {
+          const res = await fetch("/api/alerts", { cache: "no-store", redirect: "error" });
+          if (!res.ok) throw Error();
+          const { key } = await res.json();
+          sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(atob(key), (c) => c.charCodeAt(0)) });
+        }
+        await sync(sub);
+        set("on");
+        message("You\u2019ll receive one alert per new batch of tech updates.");
+      }
+    } catch {
+      message("Couldn\u2019t update alerts. Check your connection and try again.");
+    } finally {
+      wait(false);
+    }
+  }
+  return /* @__PURE__ */ React.createElement("div", { className: "alerts" }, /* @__PURE__ */ React.createElement("button", { disabled: busy, "aria-pressed": mode === "on", onClick: toggle }, /* @__PURE__ */ React.createElement("svg", { width: "16", height: "16", viewBox: "0 0 24 24", fill: mode === "on" ? "currentColor" : "none", stroke: "currentColor", strokeWidth: "1.7", strokeLinejoin: "round", "aria-hidden": "true" }, /* @__PURE__ */ React.createElement("path", { d: "M5 10a7 7 0 0 1 14 0c0 5 2 5 2 7H3c0-2 2-2 2-7ZM10 20q2 3 4 0" })), busy ? "Updating\u2026" : mode === "on" ? "Turn off alerts" : mode === "retry" ? "Reconnect alerts" : "Notify me of new tech updates"), note && /* @__PURE__ */ React.createElement("div", { role: "status" }, note));
+}
 function Stand({ issues, today, open, feed, preview, refresh }) {
   const [busy, setBusy] = state(false);
   async function update() {
@@ -1634,7 +1714,7 @@ function Stand({ issues, today, open, feed, preview, refresh }) {
   }
   const [more, expand] = state(false);
   const all = [...issues.values()].sort((a, b) => b.day.localeCompare(a.day));
-  return /* @__PURE__ */ React.createElement("div", { className: "stand" }, !preview && /* @__PURE__ */ React.createElement(Grain, null), /* @__PURE__ */ React.createElement("div", { className: "sign" }, /* @__PURE__ */ React.createElement("span", null, "Newsstand"), !preview && /* @__PURE__ */ React.createElement(PageSounds, { compact: true }), !preview && /* @__PURE__ */ React.createElement("button", { className: "refreshStand", title: "Refresh newsstand", "aria-label": "Refresh newsstand", "aria-busy": busy, disabled: busy, onClick: update }, /* @__PURE__ */ React.createElement("svg", { width: "17", height: "17", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "1.8", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, /* @__PURE__ */ React.createElement("path", { d: "M20 10a8.3 8.3 0 1 0-.8 6M20 4v6h-6" }))), /* @__PURE__ */ React.createElement("button", { onClick: feed }, "Feed \u2197")), /* @__PURE__ */ React.createElement("h1", null, "The Dispatch"), /* @__PURE__ */ React.createElement("p", { className: "edition" }, "Daily archive"), /* @__PURE__ */ React.createElement("div", { className: "shelves" }, all.slice(0, more ? all.length : 8).map(({ day: d, count, tech }) => {
+  return /* @__PURE__ */ React.createElement("div", { className: "stand" }, !preview && /* @__PURE__ */ React.createElement(Grain, null), /* @__PURE__ */ React.createElement("div", { className: "sign" }, /* @__PURE__ */ React.createElement("span", null, "Newsstand"), !preview && /* @__PURE__ */ React.createElement(PageSounds, { compact: true }), !preview && /* @__PURE__ */ React.createElement("button", { className: "refreshStand", title: "Refresh newsstand", "aria-label": "Refresh newsstand", "aria-busy": busy, disabled: busy, onClick: update }, /* @__PURE__ */ React.createElement("svg", { width: "17", height: "17", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "1.8", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, /* @__PURE__ */ React.createElement("path", { d: "M20 10a8.3 8.3 0 1 0-.8 6M20 4v6h-6" }))), /* @__PURE__ */ React.createElement("button", { onClick: feed }, "Feed \u2197")), /* @__PURE__ */ React.createElement("h1", null, "The Dispatch"), /* @__PURE__ */ React.createElement("p", { className: "edition" }, "Daily archive"), !preview && /* @__PURE__ */ React.createElement(Alerts, null), /* @__PURE__ */ React.createElement("div", { className: "shelves" }, all.slice(0, more ? all.length : 8).map(({ day: d, count, tech }) => {
     const date = /* @__PURE__ */ new Date(d + "T12:00:00"), serial = Math.abs(Math.round(Date.parse(d) / 864e5)), v = serial % 4;
     return /* @__PURE__ */ React.createElement("button", { key: d, className: "issue", onClick: (event) => open(d, tech ? "Tech updates" : "All posts", event.currentTarget), style: { "--ink": ["#b65031", "#427c78", "#cb8737", "#57688b", "#967341", "#9a534c", "#476454", "#7c5870", "#29707c", "#af6c37", "#715746"][serial % 11] } }, /* @__PURE__ */ React.createElement("span", { className: "cover" }, /* @__PURE__ */ React.createElement("span", { className: "editionLine" }, d === today ? "Today" : date.toLocaleDateString("en-US", { weekday: "long" }), " \xB7 ", d.slice(0, 4)), /* @__PURE__ */ React.createElement("strong", null, "The Dispatch"), /* @__PURE__ */ React.createElement(CoverArt, { variant: v, serial }), /* @__PURE__ */ React.createElement("b", null, date.toLocaleDateString("en-US", { month: "long", day: "numeric" })), /* @__PURE__ */ React.createElement("span", { className: "countLine" }, tech ? "Tech updates" : "All posts", " \xB7 ", fmt(tech || count))));
   })), all.length > 8 && /* @__PURE__ */ React.createElement("button", { className: "archiveSwitch", onClick: () => expand(!more) }, more ? "Recent issues" : "Browse all " + all.length + " issues"));
@@ -1707,27 +1787,55 @@ function App() {
   const [source, setSource] = state(snapshot);
   const today = useToday();
   const issues = React.useMemo(() => source === snapshot ? initialIssues : issueIndex(source), [source]);
-  async function refresh() {
+  const checking = useRef(false);
+  async function refresh(quiet = false) {
     if (location.protocol === "file:") {
-      location.reload();
+      if (!quiet) location.reload();
       return;
     }
+    if (checking.current) return;
+    checking.current = true;
     try {
       const next = await getSnapshot();
+      if (!embedded && JSON.stringify(next) === JSON.stringify(source)) {
+        if (!quiet) notify("Up to date");
+        return;
+      }
       const updated = issueIndex(next);
-      const total = (index) => Array.from(index.values()).reduce((sum, e) => sum + e.count, 0);
-      const added = total(updated) - total(issues);
+      const added = (updated.get(today)?.tech || 0) - (issues.get(today)?.tech || 0);
       setSource(next);
-      if (!updated.has(day)) setDay(today);
-      notify(added > 0 ? fmt(added) + (added === 1 ? " new post in archive" : " new posts in archive") : "No new posts");
+      if (added > 0) notify(fmt(added) + (added === 1 ? " new tech update" : " new tech updates"));
+      else if (!quiet) notify("Dispatch refreshed");
     } catch {
-      notify("Couldn\u2019t refresh. Try again.");
+      if (!quiet) notify("Couldn\u2019t refresh. Try again.");
+    } finally {
+      checking.current = false;
     }
   }
+  const latest = useRef(null);
+  latest.current = refresh;
+  useEffect(() => {
+    if (embedded) return;
+    const check = () => {
+      if (!document.hidden) latest.current(true);
+    };
+    const timer2 = setInterval(check, 6e4);
+    document.addEventListener("visibilitychange", check);
+    window.addEventListener("online", check);
+    window.addEventListener("pageshow", check);
+    navigator.serviceWorker?.addEventListener("message", check);
+    return () => {
+      clearInterval(timer2);
+      document.removeEventListener("visibilitychange", check);
+      window.removeEventListener("online", check);
+      window.removeEventListener("pageshow", check);
+      navigator.serviceWorker?.removeEventListener("message", check);
+    };
+  }, []);
   const [position] = state(readPosition);
   const [type, setType] = state(position.type || ""), [query, setQuery] = state(position.query || ""), [view, setView] = state(position.view || "Tech updates"), [limit, setLimit] = state(35), [topic, setTopic] = state(position.topic || "All topics"), [day, setDay] = state(position.day || today), [toast, tell] = state(""), [saved, save] = state(() => {
     try {
-      return JSON.parse(localStorage.getItem("publicTechSaved") || "[]");
+      return JSON.parse(localStorage.getItem("xfSaved") || "[]");
     } catch {
       return [];
     }
@@ -1750,7 +1858,7 @@ function App() {
     const next = saved.includes(u) ? saved.filter((v) => v !== u) : saved.concat(u);
     save(next);
     try {
-      localStorage.setItem("publicTechSaved", JSON.stringify(next));
+      localStorage.setItem("xfSaved", JSON.stringify(next));
     } catch {
     }
     notify(next.includes(u) ? "Bookmarked locally" : "Bookmark removed");
@@ -1795,7 +1903,10 @@ function App() {
     let q = query.trim().toLowerCase();
     return data.filter((p, i) => (tech ? p.tech && (cards || !p.older) : view === "Bookmarks" ? saved.includes(p.url) : true) && (!type || (type === "papers" ? p.summaries?.some((s) => s.paper) : p.summaries)) && postDays[i] === day && (!q || searchable[i].includes(q)));
   }, [query, view, saved, day, type, data, cards]);
-  const list = React.useMemo(() => topic === "All topics" ? base : base.filter((p) => p.topics.includes(topic)), [base, topic]);
+  const list = React.useMemo(() => {
+    const filtered = topic === "All topics" ? base : base.filter((p) => p.topics.includes(topic));
+    return tech ? [...filtered].sort((a, b) => a.utc.localeCompare(b.utc) || a.url.localeCompare(b.url)) : filtered;
+  }, [base, topic, tech]);
   const filters = { type, query, view, topic, day };
   const reset = useReadingPosition(list, filters, limit, setLimit, cards || loading || error);
   const render = (p) => /* @__PURE__ */ React.createElement(Card, { book: cards, key: p.url, p, copy, bookmark, marked: saved.includes(p.url) });
@@ -1830,6 +1941,6 @@ function App() {
   } }, /* @__PURE__ */ React.createElement("option", { value: "" }, "All types"), /* @__PURE__ */ React.createElement("option", { value: "papers" }, "Papers"), /* @__PURE__ */ React.createElement("option", { value: "summaries" }, "Summaries")), tech && /* @__PURE__ */ React.createElement("select", { "aria-label": "Topic", value: topic, onChange: (e) => pick(e.target.value) }, topics.map((t) => /* @__PURE__ */ React.createElement("option", { key: t }, t))), /* @__PURE__ */ React.createElement(PageSounds, null), /* @__PURE__ */ React.createElement("div", { className: "panelEnd" }, /* @__PURE__ */ React.createElement("button", { onClick: switchMode }, "Vertical feed"), /* @__PURE__ */ React.createElement("button", { onClick: () => setContents(false) }, "Read issue \u2192")))), !cards && /* @__PURE__ */ React.createElement(PullRefresh, { onRefresh: refresh }), !cards && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "compact" }, search), /* @__PURE__ */ React.createElement("div", { className: "summary" }, /* @__PURE__ */ React.createElement("span", { "aria-live": "polite" }, fmt(list.length), " ", list.length === 1 ? "post" : "posts"), /* @__PURE__ */ React.createElement("select", { "aria-label": "Content", value: type, onChange: (e) => {
     setType(e.target.value);
     reset();
-  } }, /* @__PURE__ */ React.createElement("option", { value: "" }, "All types"), /* @__PURE__ */ React.createElement("option", { value: "papers" }, "Papers"), /* @__PURE__ */ React.createElement("option", { value: "summaries" }, "Summaries")), tech && /* @__PURE__ */ React.createElement("select", { className: "compact", "aria-label": "Topic", value: topic, onChange: (e) => pick(e.target.value) }, topics.map((t) => /* @__PURE__ */ React.createElement("option", { key: t }, t))), chooseDate)), loading || error ? /* @__PURE__ */ React.createElement("div", { className: "end", role: "status" }, error ? /* @__PURE__ */ React.createElement(React.Fragment, null, "Couldn\u2019t load this issue. ", /* @__PURE__ */ React.createElement("button", { className: "blue", onClick: retry }, "Try again")) : "Loading issue\u2026") : cards && list.length > 0 ? /* @__PURE__ */ React.createElement(Deck, { exitIssue: () => showStand(true), key: filterKey(filters), list, filters, render }) : /* @__PURE__ */ React.createElement(React.Fragment, null, list.slice(0, limit).map(render), /* @__PURE__ */ React.createElement("div", { ref: bottom, className: "end" }, !list.length ? view === "Bookmarks" && !saved.length ? "Bookmark a post to save it here." : "No matching posts for this date" : limit >= list.length ? "End of archive" : "Loading\u2026", !list.length && (query || type || !cards && day !== today || topic !== topics[0]) && /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("button", { className: "blue", onClick: clear }, "Clear filters"))))), !cards && /* @__PURE__ */ React.createElement("aside", null, search, /* @__PURE__ */ React.createElement("section", { className: "topics" }, /* @__PURE__ */ React.createElement("h2", null, cards && /* @__PURE__ */ React.createElement("span", { className: "ornament" }, "\u2767"), tech ? cards ? "Contents" : "Topics" : "Archive"), tech ? topics.map((t) => /* @__PURE__ */ React.createElement("button", { key: t, "aria-pressed": topic === t, onClick: () => pick(t) }, t, /* @__PURE__ */ React.createElement("span", null, fmt(t === topics[0] ? base.length : base.filter((p) => p.topics.includes(t)).length)))) : /* @__PURE__ */ React.createElement("p", null, view === "Bookmarks" ? "Bookmarks are saved in this browser." : "All " + fmt(data.length) + " archived posts, including " + fmt(data.filter((p) => p.older).length) + " older posts.")), /* @__PURE__ */ React.createElement("footer", null, "Dates shown in your local time", /* @__PURE__ */ React.createElement("br", null), tech ? "Tech updates focuses on releases, research and engineering news. Promotions and testimonials stay in All posts." : "Post links open on X.")), toast && /* @__PURE__ */ React.createElement("div", { className: "toast" }, toast)));
+  } }, /* @__PURE__ */ React.createElement("option", { value: "" }, "All types"), /* @__PURE__ */ React.createElement("option", { value: "papers" }, "Papers"), /* @__PURE__ */ React.createElement("option", { value: "summaries" }, "Summaries")), tech && /* @__PURE__ */ React.createElement("select", { className: "compact", "aria-label": "Topic", value: topic, onChange: (e) => pick(e.target.value) }, topics.map((t) => /* @__PURE__ */ React.createElement("option", { key: t }, t))), chooseDate)), loading || error ? /* @__PURE__ */ React.createElement("div", { className: "end", role: "status" }, error ? /* @__PURE__ */ React.createElement(React.Fragment, null, "Couldn\u2019t load this issue. ", /* @__PURE__ */ React.createElement("button", { className: "blue", onClick: retry }, "Try again")) : "Loading issue\u2026") : cards && list.length > 0 ? /* @__PURE__ */ React.createElement(Deck, { exitIssue: () => showStand(true), key: filterKey(filters), list, filters, render }) : /* @__PURE__ */ React.createElement(React.Fragment, null, list.slice(0, limit).map(render), /* @__PURE__ */ React.createElement("div", { ref: bottom, className: "end" }, !list.length ? view === "Bookmarks" && !saved.length ? "Bookmark a post to save it here." : "No matching posts for this date" : limit >= list.length ? "End of archive" : "Loading\u2026", !list.length && (query || type || !cards && day !== today || topic !== topics[0]) && /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("button", { className: "blue", onClick: clear }, "Clear filters"))))), !cards && /* @__PURE__ */ React.createElement("aside", null, search, /* @__PURE__ */ React.createElement("section", { className: "topics" }, /* @__PURE__ */ React.createElement("h2", null, cards && /* @__PURE__ */ React.createElement("span", { className: "ornament" }, "\u2767"), tech ? cards ? "Contents" : "Topics" : "Archive"), tech ? topics.map((t) => /* @__PURE__ */ React.createElement("button", { key: t, "aria-pressed": topic === t, onClick: () => pick(t) }, t, /* @__PURE__ */ React.createElement("span", null, fmt(t === topics[0] ? base.length : base.filter((p) => p.topics.includes(t)).length)))) : /* @__PURE__ */ React.createElement("p", null, view === "Bookmarks" ? "Bookmarks are saved in this browser." : "All " + fmt(data.length) + " archived posts, including " + fmt(data.filter((p) => p.older).length) + " older posts.")), /* @__PURE__ */ React.createElement(Alerts, null), /* @__PURE__ */ React.createElement("footer", null, "Dates shown in your local time", /* @__PURE__ */ React.createElement("br", null), tech ? "Tech updates focuses on releases, research, events and engineering news. Promotions and testimonials stay in All posts. All posts keeps the original feed." : "Post links open on X.")), toast && /* @__PURE__ */ React.createElement("div", { className: "toast" }, toast)));
 }
 ReactDOM.createRoot(document.getElementById("root")).render(/* @__PURE__ */ React.createElement(PhotoRoot, null, /* @__PURE__ */ React.createElement(App, null)));

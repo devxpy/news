@@ -8,3 +8,8 @@
 !issues/*.json
 !favicon.ico
 !apple-touch-icon.png
+!manifest.webmanifest
+!dispatch-192.png
+!dispatch-512.png
+!sw.js
+!updates.json
