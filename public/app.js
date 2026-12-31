@@ -1628,10 +1628,91 @@ function animateIssue(book, main) {
 }
 const canInstall = !embedded && window.isSecureContext && "serviceWorker" in navigator;
 const registration = canInstall ? navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).then(() => navigator.serviceWorker.ready).catch(() => null) : null;
+const appleMobile = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
+const appWindow = matchMedia("(display-mode: standalone), (display-mode: minimal-ui), (display-mode: window-controls-overlay)");
+const installed = () => appWindow.matches || navigator.standalone === true;
+let installPrompt = null, installComplete = false;
+const installChanged = () => window.dispatchEvent(new Event("dispatch-install-change"));
+function finishInstall() {
+  installComplete = true;
+  installPrompt = null;
+  installChanged();
+}
+if (canInstall) {
+  window.addEventListener("beforeinstallprompt", (event) => {
+    if (installed() || installComplete) return;
+    event.preventDefault();
+    installPrompt = event;
+    installChanged();
+  });
+  window.addEventListener("appinstalled", finishInstall);
+}
+function InstallGuide({ close }) {
+  const dialog = useRef(null);
+  useEffect(() => {
+    const node = dialog.current;
+    node.showModal();
+    return () => node.close();
+  }, []);
+  const macSafari = /Macintosh/.test(navigator.userAgent) && /Version\/.*Safari/.test(navigator.userAgent);
+  const android = /Android/.test(navigator.userAgent);
+  return ReactDOM.createPortal(/* @__PURE__ */ React.createElement(
+    "dialog",
+    {
+      ref: dialog,
+      className: "installGuide",
+      "aria-label": "Install The Dispatch",
+      onClose: close,
+      onClick: (e) => {
+        if (e.target === e.currentTarget) dialog.current.close();
+      }
+    },
+    /* @__PURE__ */ React.createElement("div", { className: "installPaper" }, /* @__PURE__ */ React.createElement("div", { className: "installHeading" }, /* @__PURE__ */ React.createElement("img", { width: "46", height: "46", src: "/dispatch-192.png", alt: "" }), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("small", null, "Install"), /* @__PURE__ */ React.createElement("strong", null, "The Dispatch")), /* @__PURE__ */ React.createElement("button", { "aria-label": "Close install guide", onClick: () => dialog.current.close() }, "\xD7")), appleMobile ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("ol", null, /* @__PURE__ */ React.createElement("li", null, /* @__PURE__ */ React.createElement("svg", { "aria-hidden": "true", viewBox: "0 0 24 24" }, /* @__PURE__ */ React.createElement("path", { d: "M12 15V2m-4 4 4-4 4 4M7 9H4v13h16V9h-3" })), /* @__PURE__ */ React.createElement("span", null, "In Safari, tap ", /* @__PURE__ */ React.createElement("b", null, "Share"), ". If it\u2019s hidden, open the page menu first.")), /* @__PURE__ */ React.createElement("li", null, /* @__PURE__ */ React.createElement("svg", { "aria-hidden": "true", viewBox: "0 0 24 24" }, /* @__PURE__ */ React.createElement("rect", { x: "3", y: "3", width: "18", height: "18", rx: "4" }), /* @__PURE__ */ React.createElement("path", { d: "M12 7v10M7 12h10" })), /* @__PURE__ */ React.createElement("span", null, "Scroll down and tap ", /* @__PURE__ */ React.createElement("b", null, "Add to Home Screen"), ". If it\u2019s missing, tap ", /* @__PURE__ */ React.createElement("b", null, "Edit Actions"), ".")), /* @__PURE__ */ React.createElement("li", null, /* @__PURE__ */ React.createElement("svg", { "aria-hidden": "true", viewBox: "0 0 24 24" }, /* @__PURE__ */ React.createElement("path", { d: "m4 12 5 5L20 6" })), /* @__PURE__ */ React.createElement("span", null, "Keep ", /* @__PURE__ */ React.createElement("b", null, "Open as Web App"), " on if shown, then tap ", /* @__PURE__ */ React.createElement("b", null, "Add"), "."))), /* @__PURE__ */ React.createElement("p", null, "Open The Dispatch from your Home Screen to turn on alerts.")) : /* @__PURE__ */ React.createElement("p", null, macSafari ? "In Safari, choose File \u2192 Add to Dock, then click Add." : android ? "Open the browser menu and choose Add to Home screen or Install app." : "Look for Install in your browser\u2019s address bar or app menu. If it\u2019s missing, try Chrome or Edge."))
+  ), document.body);
+}
+function InstallButton({ compact = false }) {
+  const [guide, showGuide] = state(false), [busy, setBusy] = state(false);
+  const [, redraw] = React.useReducer((n) => n + 1, 0);
+  useEffect(() => {
+    window.addEventListener("dispatch-install-change", redraw);
+    appWindow.addEventListener("change", redraw);
+    redraw();
+    return () => {
+      window.removeEventListener("dispatch-install-change", redraw);
+      appWindow.removeEventListener("change", redraw);
+    };
+  }, []);
+  const direct = typeof navigator.install === "function";
+  const manual = appleMobile || /Android/.test(navigator.userAgent) || /Macintosh/.test(navigator.userAgent) && /Version\/.*Safari/.test(navigator.userAgent);
+  if (!canInstall || installed() || installComplete || !manual && !direct && !installPrompt && !busy && !guide) return null;
+  async function install() {
+    const offer = installPrompt;
+    if (!offer && !direct) {
+      showGuide(true);
+      return;
+    }
+    setBusy(true);
+    try {
+      if (offer) {
+        installPrompt = null;
+        const choice = await offer.prompt() || await offer.userChoice;
+        if (choice?.outcome === "accepted") finishInstall();
+      } else {
+        await navigator.install();
+        finishInstall();
+      }
+    } catch (error) {
+      if (error.name !== "AbortError") showGuide(true);
+    } finally {
+      setBusy(false);
+      installChanged();
+    }
+  }
+  return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("button", { type: "button", className: "installButton", "aria-label": "Install The Dispatch", disabled: busy, onClick: install }, /* @__PURE__ */ React.createElement("svg", { width: "17", height: "17", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "1.8", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, /* @__PURE__ */ React.createElement("path", { d: "M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" })), compact ? "Install" : "Install The Dispatch"), guide && /* @__PURE__ */ React.createElement(InstallGuide, { close: () => showGuide(false) }));
+}
 function Alerts() {
   const [mode, set] = state("off"), [note, message] = state(""), [busy, wait] = state(false);
-  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
-  const install = ios && !navigator.standalone && !matchMedia("(display-mode: standalone)").matches;
+  const install = appleMobile && !installed();
   const supported = canInstall && "PushManager" in window && "Notification" in window;
   async function sync(sub, remove = false) {
     const res = await fetch("/api/alerts", { method: remove ? "DELETE" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }), redirect: "error", credentials: "omit", signal: AbortSignal.timeout(15e3) });
@@ -1659,12 +1740,8 @@ function Alerts() {
       live = false;
     };
   }, []);
-  if (!canInstall || !install && !supported) return null;
+  if (!supported || install) return null;
   async function toggle() {
-    if (install) {
-      message("In Safari, tap Share \u2192 Add to Home Screen. Open The Dispatch there to enable alerts.");
-      return;
-    }
     wait(true);
     message("");
     try {
@@ -1714,7 +1791,7 @@ function Stand({ issues, today, open, feed, preview, refresh }) {
   }
   const [more, expand] = state(false);
   const all = [...issues.values()].sort((a, b) => b.day.localeCompare(a.day));
-  return /* @__PURE__ */ React.createElement("div", { className: "stand" }, !preview && /* @__PURE__ */ React.createElement(Grain, null), /* @__PURE__ */ React.createElement("div", { className: "sign" }, /* @__PURE__ */ React.createElement("span", null, "Newsstand"), !preview && /* @__PURE__ */ React.createElement(PageSounds, { compact: true }), !preview && /* @__PURE__ */ React.createElement("button", { className: "refreshStand", title: "Refresh newsstand", "aria-label": "Refresh newsstand", "aria-busy": busy, disabled: busy, onClick: update }, /* @__PURE__ */ React.createElement("svg", { width: "17", height: "17", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "1.8", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, /* @__PURE__ */ React.createElement("path", { d: "M20 10a8.3 8.3 0 1 0-.8 6M20 4v6h-6" }))), /* @__PURE__ */ React.createElement("button", { onClick: feed }, "Feed \u2197")), /* @__PURE__ */ React.createElement("h1", null, "The Dispatch"), /* @__PURE__ */ React.createElement("p", { className: "edition" }, "Daily archive"), !preview && /* @__PURE__ */ React.createElement(Alerts, null), /* @__PURE__ */ React.createElement("div", { className: "shelves" }, all.slice(0, more ? all.length : 8).map(({ day: d, count, tech }) => {
+  return /* @__PURE__ */ React.createElement("div", { className: "stand" }, !preview && /* @__PURE__ */ React.createElement(Grain, null), /* @__PURE__ */ React.createElement("div", { className: "sign" }, /* @__PURE__ */ React.createElement("span", null, "Newsstand"), !preview && /* @__PURE__ */ React.createElement(PageSounds, { compact: true }), !preview && /* @__PURE__ */ React.createElement("button", { className: "refreshStand", title: "Refresh newsstand", "aria-label": "Refresh newsstand", "aria-busy": busy, disabled: busy, onClick: update }, /* @__PURE__ */ React.createElement("svg", { width: "17", height: "17", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "1.8", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, /* @__PURE__ */ React.createElement("path", { d: "M20 10a8.3 8.3 0 1 0-.8 6M20 4v6h-6" }))), /* @__PURE__ */ React.createElement("button", { onClick: feed }, "Feed \u2197")), /* @__PURE__ */ React.createElement("h1", null, "The Dispatch"), /* @__PURE__ */ React.createElement("p", { className: "edition" }, "Daily archive"), !preview && /* @__PURE__ */ React.createElement("div", { className: "dispatchTools" }, /* @__PURE__ */ React.createElement(InstallButton, null), /* @__PURE__ */ React.createElement(Alerts, null)), /* @__PURE__ */ React.createElement("div", { className: "shelves" }, all.slice(0, more ? all.length : 8).map(({ day: d, count, tech }) => {
     const date = /* @__PURE__ */ new Date(d + "T12:00:00"), serial = Math.abs(Math.round(Date.parse(d) / 864e5)), v = serial % 4;
     return /* @__PURE__ */ React.createElement("button", { key: d, className: "issue", onClick: (event) => open(d, tech ? "Tech updates" : "All posts", event.currentTarget), style: { "--ink": ["#b65031", "#427c78", "#cb8737", "#57688b", "#967341", "#9a534c", "#476454", "#7c5870", "#29707c", "#af6c37", "#715746"][serial % 11] } }, /* @__PURE__ */ React.createElement("span", { className: "cover" }, /* @__PURE__ */ React.createElement("span", { className: "editionLine" }, d === today ? "Today" : date.toLocaleDateString("en-US", { weekday: "long" }), " \xB7 ", d.slice(0, 4)), /* @__PURE__ */ React.createElement("strong", null, "The Dispatch"), /* @__PURE__ */ React.createElement(CoverArt, { variant: v, serial }), /* @__PURE__ */ React.createElement("b", null, date.toLocaleDateString("en-US", { month: "long", day: "numeric" })), /* @__PURE__ */ React.createElement("span", { className: "countLine" }, tech ? "Tech updates" : "All posts", " \xB7 ", fmt(tech || count))));
   })), all.length > 8 && /* @__PURE__ */ React.createElement("button", { className: "archiveSwitch", onClick: () => expand(!more) }, more ? "Recent issues" : "Browse all " + all.length + " issues"));
@@ -1922,10 +1999,11 @@ function App() {
     setTopic(t);
     reset();
   };
-  const search = /* @__PURE__ */ React.createElement("label", null, /* @__PURE__ */ React.createElement(Icon, { i: "search", s: 17 }), /* @__PURE__ */ React.createElement("input", { type: "search", placeholder: "Search posts or people", "aria-label": "Search posts or people", value: query, onChange: (e) => {
+  const searchField = (placeholder) => /* @__PURE__ */ React.createElement("label", null, /* @__PURE__ */ React.createElement(Icon, { i: "search", s: 17 }), /* @__PURE__ */ React.createElement("input", { type: "search", placeholder, "aria-label": "Search posts or people", value: query, onChange: (e) => {
     setQuery(e.target.value);
     reset();
   } }));
+  const search = searchField("Search posts or people");
   const chooseDate = /* @__PURE__ */ React.createElement("select", { "aria-label": "Date", value: day, onChange: (e) => {
     setDay(e.target.value);
     reset();
@@ -1938,9 +2016,9 @@ function App() {
   } }, t))), /* @__PURE__ */ React.createElement("select", { "aria-label": "Content", value: type, onChange: (e) => {
     setType(e.target.value);
     reset();
-  } }, /* @__PURE__ */ React.createElement("option", { value: "" }, "All types"), /* @__PURE__ */ React.createElement("option", { value: "papers" }, "Papers"), /* @__PURE__ */ React.createElement("option", { value: "summaries" }, "Summaries")), tech && /* @__PURE__ */ React.createElement("select", { "aria-label": "Topic", value: topic, onChange: (e) => pick(e.target.value) }, topics.map((t) => /* @__PURE__ */ React.createElement("option", { key: t }, t))), /* @__PURE__ */ React.createElement(PageSounds, null), /* @__PURE__ */ React.createElement("div", { className: "panelEnd" }, /* @__PURE__ */ React.createElement("button", { onClick: switchMode }, "Vertical feed"), /* @__PURE__ */ React.createElement("button", { onClick: () => setContents(false) }, "Read issue \u2192")))), !cards && /* @__PURE__ */ React.createElement(PullRefresh, { onRefresh: refresh }), !cards && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "compact" }, search), /* @__PURE__ */ React.createElement("div", { className: "summary" }, /* @__PURE__ */ React.createElement("span", { "aria-live": "polite" }, fmt(list.length), " ", list.length === 1 ? "post" : "posts"), /* @__PURE__ */ React.createElement("select", { "aria-label": "Content", value: type, onChange: (e) => {
+  } }, /* @__PURE__ */ React.createElement("option", { value: "" }, "All types"), /* @__PURE__ */ React.createElement("option", { value: "papers" }, "Papers"), /* @__PURE__ */ React.createElement("option", { value: "summaries" }, "Summaries")), tech && /* @__PURE__ */ React.createElement("select", { "aria-label": "Topic", value: topic, onChange: (e) => pick(e.target.value) }, topics.map((t) => /* @__PURE__ */ React.createElement("option", { key: t }, t))), /* @__PURE__ */ React.createElement(PageSounds, null), /* @__PURE__ */ React.createElement("div", { className: "panelEnd" }, /* @__PURE__ */ React.createElement("button", { onClick: switchMode }, "Vertical feed"), /* @__PURE__ */ React.createElement("button", { onClick: () => setContents(false) }, "Read issue \u2192")))), !cards && /* @__PURE__ */ React.createElement(PullRefresh, { onRefresh: refresh }), !cards && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "compact installSearch" }, searchField("Search posts"), /* @__PURE__ */ React.createElement(InstallButton, { compact: true })), /* @__PURE__ */ React.createElement("div", { className: "summary" }, /* @__PURE__ */ React.createElement("span", { "aria-live": "polite" }, fmt(list.length), " ", list.length === 1 ? "post" : "posts"), /* @__PURE__ */ React.createElement("select", { "aria-label": "Content", value: type, onChange: (e) => {
     setType(e.target.value);
     reset();
-  } }, /* @__PURE__ */ React.createElement("option", { value: "" }, "All types"), /* @__PURE__ */ React.createElement("option", { value: "papers" }, "Papers"), /* @__PURE__ */ React.createElement("option", { value: "summaries" }, "Summaries")), tech && /* @__PURE__ */ React.createElement("select", { className: "compact", "aria-label": "Topic", value: topic, onChange: (e) => pick(e.target.value) }, topics.map((t) => /* @__PURE__ */ React.createElement("option", { key: t }, t))), chooseDate)), loading || error ? /* @__PURE__ */ React.createElement("div", { className: "end", role: "status" }, error ? /* @__PURE__ */ React.createElement(React.Fragment, null, "Couldn\u2019t load this issue. ", /* @__PURE__ */ React.createElement("button", { className: "blue", onClick: retry }, "Try again")) : "Loading issue\u2026") : cards && list.length > 0 ? /* @__PURE__ */ React.createElement(Deck, { exitIssue: () => showStand(true), key: filterKey(filters), list, filters, render }) : /* @__PURE__ */ React.createElement(React.Fragment, null, list.slice(0, limit).map(render), /* @__PURE__ */ React.createElement("div", { ref: bottom, className: "end" }, !list.length ? view === "Bookmarks" && !saved.length ? "Bookmark a post to save it here." : "No matching posts for this date" : limit >= list.length ? "End of archive" : "Loading\u2026", !list.length && (query || type || !cards && day !== today || topic !== topics[0]) && /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("button", { className: "blue", onClick: clear }, "Clear filters"))))), !cards && /* @__PURE__ */ React.createElement("aside", null, search, /* @__PURE__ */ React.createElement("section", { className: "topics" }, /* @__PURE__ */ React.createElement("h2", null, cards && /* @__PURE__ */ React.createElement("span", { className: "ornament" }, "\u2767"), tech ? cards ? "Contents" : "Topics" : "Archive"), tech ? topics.map((t) => /* @__PURE__ */ React.createElement("button", { key: t, "aria-pressed": topic === t, onClick: () => pick(t) }, t, /* @__PURE__ */ React.createElement("span", null, fmt(t === topics[0] ? base.length : base.filter((p) => p.topics.includes(t)).length)))) : /* @__PURE__ */ React.createElement("p", null, view === "Bookmarks" ? "Bookmarks are saved in this browser." : "All " + fmt(data.length) + " archived posts, including " + fmt(data.filter((p) => p.older).length) + " older posts.")), /* @__PURE__ */ React.createElement(Alerts, null), /* @__PURE__ */ React.createElement("footer", null, "Dates shown in your local time", /* @__PURE__ */ React.createElement("br", null), tech ? "Tech updates focuses on releases, research, events and engineering news. Promotions and testimonials stay in All posts. All posts keeps the original feed." : "Post links open on X.")), toast && /* @__PURE__ */ React.createElement("div", { className: "toast" }, toast)));
+  } }, /* @__PURE__ */ React.createElement("option", { value: "" }, "All types"), /* @__PURE__ */ React.createElement("option", { value: "papers" }, "Papers"), /* @__PURE__ */ React.createElement("option", { value: "summaries" }, "Summaries")), tech && /* @__PURE__ */ React.createElement("select", { className: "compact", "aria-label": "Topic", value: topic, onChange: (e) => pick(e.target.value) }, topics.map((t) => /* @__PURE__ */ React.createElement("option", { key: t }, t))), chooseDate)), loading || error ? /* @__PURE__ */ React.createElement("div", { className: "end", role: "status" }, error ? /* @__PURE__ */ React.createElement(React.Fragment, null, "Couldn\u2019t load this issue. ", /* @__PURE__ */ React.createElement("button", { className: "blue", onClick: retry }, "Try again")) : "Loading issue\u2026") : cards && list.length > 0 ? /* @__PURE__ */ React.createElement(Deck, { exitIssue: () => showStand(true), key: filterKey(filters), list, filters, render }) : /* @__PURE__ */ React.createElement(React.Fragment, null, list.slice(0, limit).map(render), /* @__PURE__ */ React.createElement("div", { ref: bottom, className: "end" }, !list.length ? view === "Bookmarks" && !saved.length ? "Bookmark a post to save it here." : "No matching posts for this date" : limit >= list.length ? "End of archive" : "Loading\u2026", !list.length && (query || type || !cards && day !== today || topic !== topics[0]) && /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("button", { className: "blue", onClick: clear }, "Clear filters"))))), !cards && /* @__PURE__ */ React.createElement("aside", null, search, /* @__PURE__ */ React.createElement("section", { className: "topics" }, /* @__PURE__ */ React.createElement("h2", null, cards && /* @__PURE__ */ React.createElement("span", { className: "ornament" }, "\u2767"), tech ? cards ? "Contents" : "Topics" : "Archive"), tech ? topics.map((t) => /* @__PURE__ */ React.createElement("button", { key: t, "aria-pressed": topic === t, onClick: () => pick(t) }, t, /* @__PURE__ */ React.createElement("span", null, fmt(t === topics[0] ? base.length : base.filter((p) => p.topics.includes(t)).length)))) : /* @__PURE__ */ React.createElement("p", null, view === "Bookmarks" ? "Bookmarks are saved in this browser." : "All " + fmt(data.length) + " archived posts, including " + fmt(data.filter((p) => p.older).length) + " older posts.")), /* @__PURE__ */ React.createElement("div", { className: "dispatchTools" }, /* @__PURE__ */ React.createElement(InstallButton, null), /* @__PURE__ */ React.createElement(Alerts, null)), /* @__PURE__ */ React.createElement("footer", null, "Dates shown in your local time", /* @__PURE__ */ React.createElement("br", null), tech ? "Tech updates focuses on releases, research, events and engineering news. Promotions and testimonials stay in All posts. All posts keeps the original feed." : "Post links open on X.")), toast && /* @__PURE__ */ React.createElement("div", { className: "toast" }, toast)));
 }
 ReactDOM.createRoot(document.getElementById("root")).render(/* @__PURE__ */ React.createElement(PhotoRoot, null, /* @__PURE__ */ React.createElement(App, null)));
