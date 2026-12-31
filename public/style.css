@@ -279,7 +279,6 @@ body:has(.shelfOpen),.shelfPreview{background:radial-gradient(ellipse at 50% 20%
 .reverse .ink article{overflow:hidden;background:none;pointer-events:none}
 .reverse .ink .ribbon,.reverse .ink .actions,.reverse .ink button,.reverse .ink .play{visibility:hidden}
 .reverse .ink img{opacity:.76}
-.pageSample .reverse .ink{opacity:.105;filter:grayscale(1) sepia(.5)}
 .media .clip{position:relative;height:100%;flex:none;max-width:100%;scroll-snap-align:start;background:#100e0c;cursor:default}
 .media .clip video,.media .clip img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#100e0c}
 .media .clip video{touch-action:auto;cursor:auto}
@@ -351,8 +350,6 @@ html:has(.movieFrame.expanded),body:has(.movieFrame.expanded){overflow:hidden;ov
 .steps .scrubbing .meter{height:5px;background:#28110e;margin:0;overflow:visible;box-shadow:0 1px 1px #ffc98355}
 .scrubbing .meter div{position:relative;min-width:0;border-radius:5px}
 .scrubbing .meter div:after{content:'';position:absolute;right:-9px;top:50%;margin-top:-9px;width:18px;height:18px;border-radius:50%;background:#f1ce84;box-shadow:0 1px 4px #180601,inset 0 0 0 2px #ffe8af,inset 0 0 0 3px #86542c}
-.pageSample{position:absolute;inset:0;z-index:2;overflow:hidden;border-radius:var(--corners);background:#f6edd5;pointer-events:none}
-.pageSample .leaf,.pageSample article{pointer-events:none;overflow:hidden}
 .binding:has(+.steps .scrubbing){pointer-events:none}
 @media(max-width:999px){.steps .scrub{min-height:44px}}
 
@@ -616,3 +613,11 @@ html:has(.installGuide[open]){overflow:hidden}
 @media(max-width:480px){
  .installGuide{margin:auto auto max(14px,env(safe-area-inset-bottom,0px))}
 }
+.deck .slide.fanning{visibility:visible;pointer-events:none}
+.deck .slide.fanning .leaf,.deck .slide.fanning article{pointer-events:none}
+.deck .slide.fanning .reverse .ink{opacity:.105;filter:grayscale(1) sepia(.5)}
+.deck .leaf .media,.deck .leaf .media .clip{background:#b9ac95}
+.deck img[data-print=pending]:not(.failed){opacity:0}
+.deck img[data-print=ready]{transition:opacity .18s ease-out}
+.deck .passing .mask>.leaf img[data-print=ready]{opacity:.58}
+@media(prefers-reduced-motion:reduce){.deck img[data-print]{transition:none}}

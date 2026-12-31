@@ -3,6 +3,20 @@ const external = { target: "_blank", rel: "noreferrer" };
 function Icon({ i, s = 20, fill = false }) {
   return /* @__PURE__ */ React.createElement("svg", { width: s, height: s, stroke: "currentColor", strokeWidth: "1.9", strokeLinecap: "round", strokeLinejoin: "round", fill: fill ? "currentColor" : "none", "aria-hidden": "true" }, /* @__PURE__ */ React.createElement("use", { href: "#i-" + i }));
 }
+const BookPage = React.createContext(null);
+function PageImage({ src, loading, ...props }) {
+  const priority = React.useContext(BookPage);
+  const [ready, show] = state(null);
+  async function loaded(e) {
+    const image = e.currentTarget;
+    try {
+      await image.decode?.();
+    } catch {
+    }
+    if (image.isConnected && image.getAttribute("src") === src && image.naturalWidth) show(src);
+  }
+  return priority ? /* @__PURE__ */ React.createElement("img", { ...props, fetchpriority: priority, "data-print": ready === src ? "ready" : "pending", src, onLoad: loaded, loading: "eager", decoding: "async" }) : /* @__PURE__ */ React.createElement("img", { ...props, loading, src });
+}
 function Avatar({ url, name = "", s = 40 }) {
   return /* @__PURE__ */ React.createElement("span", { className: "avatar", style: { width: s, height: s } }, Array.from(name)[0], url && /* @__PURE__ */ React.createElement("img", { loading: "lazy", src: url, alt: "", onError: (e) => e.currentTarget.hidden = true }));
 }
@@ -95,7 +109,7 @@ function spaceVideo(e) {
   let chosen = document.querySelector(".movieFrame.expanded")?.closest(".clip"), best = -1;
   if (!chosen) {
     for (const clip of (page || document).querySelectorAll(".clip")) {
-      if (clip.closest(".reverse,.pageSample,[inert]") || clip.querySelector(".clipError")) continue;
+      if (clip.closest(".reverse,.fanning,[inert]") || clip.querySelector(".clipError")) continue;
       const box = clip.getBoundingClientRect();
       const visible = Math.min(bottom, box.bottom) - Math.max(top, box.top);
       if (!page && visible <= 0) continue;
@@ -151,7 +165,7 @@ function InlineClip({ post, poster, width }) {
     return () => el.pause();
   }, [src]);
   return /* @__PURE__ */ React.createElement("div", { className: "clip", ref: slot, style: { width: width || "100%" }, onClick: (e) => e.stopPropagation() }, /* @__PURE__ */ React.createElement(
-    "img",
+    PageImage,
     {
       loading: "lazy",
       src: poster,
@@ -322,7 +336,7 @@ function Photo({ src, photos = [src], width }) {
     open({ photos, index });
   };
   return /* @__PURE__ */ React.createElement(
-    "img",
+    PageImage,
     {
       className: "openPhoto",
       loading: "lazy",
@@ -471,7 +485,7 @@ function Media({ p, q = false, destination }) {
   const linked = destination && p.card && !video && !multi;
   const photos = list.filter((m) => !isClip(m) && m[0].startsWith("https://pbs.twimg.com/media/")).map((m) => m[0]);
   const Tag = linked ? "a" : "div";
-  return /* @__PURE__ */ React.createElement(Tag, { ...linked ? { href: destination, ...external } : {}, className: "media" + (!multi && height > width ? " portrait" : "") + (multi ? " multi" : "") + (video ? " video" : "") + (p.source && p.card && !destination && !video ? " unresolved" : ""), style: { "--ratio": (width || 516) / (height || 290), width: multi || width > 490 ? "100%" : width + 2, aspectRatio: multi ? "518 / " + Math.min(520, height || 390) : (width || 516) + 2 + " / " + ((height || 290) + 2) } }, list.map(([src, w, h], i) => isClip(list[i]) ? /* @__PURE__ */ React.createElement(InlineClip, { key: src, post: p.url, poster: src, width: multi ? w : void 0 }) : !linked && photos.includes(src) ? /* @__PURE__ */ React.createElement(Photo, { key: src, src, photos, width: multi ? w : void 0 }) : /* @__PURE__ */ React.createElement("img", { key: i, loading: "lazy", src, style: multi ? { width: w } : void 0, alt: linked || p.card && p.source && !video ? "" : "View image on X", onError: (e) => e.currentTarget.classList.add("failed") })), p.card && !video && /* @__PURE__ */ React.createElement("span", { className: "caption" }, p.card));
+  return /* @__PURE__ */ React.createElement(Tag, { ...linked ? { href: destination, ...external } : {}, className: "media" + (!multi && height > width ? " portrait" : "") + (multi ? " multi" : "") + (video ? " video" : "") + (p.source && p.card && !destination && !video ? " unresolved" : ""), style: { "--ratio": (width || 516) / (height || 290), width: multi || width > 490 ? "100%" : width + 2, aspectRatio: multi ? "518 / " + Math.min(520, height || 390) : (width || 516) + 2 + " / " + ((height || 290) + 2) } }, list.map(([src, w, h], i) => isClip(list[i]) ? /* @__PURE__ */ React.createElement(InlineClip, { key: src, post: p.url, poster: src, width: multi ? w : void 0 }) : !linked && photos.includes(src) ? /* @__PURE__ */ React.createElement(Photo, { key: src, src, photos, width: multi ? w : void 0 }) : /* @__PURE__ */ React.createElement(PageImage, { key: i, loading: "lazy", src, style: multi ? { width: w } : void 0, alt: linked || p.card && p.source && !video ? "" : "View image on X", onError: (e) => e.currentTarget.classList.add("failed") })), p.card && !video && /* @__PURE__ */ React.createElement("span", { className: "caption" }, p.card));
 }
 function ArticlePreview({ value }) {
   const [kind, title, ...body] = value.split("\n");
@@ -505,7 +519,7 @@ function Card({ p, marked, bookmark, copy, book }) {
   const destination = cardLink(p);
   const nestedImage = p.media.find((m) => m[1] === 62)?.[0];
   let thumb = p.media.find((x) => x[3] && x[1] === 99), [open, set] = state(false), [main, quote] = p.names;
-  return /* @__PURE__ */ React.createElement("article", { "data-id": p.url.split("/").pop(), style: { "--estimate": (p.height || 350) + "px" } }, book && /* @__PURE__ */ React.createElement("div", { className: "folio" }, /* @__PURE__ */ React.createElement("i", { "aria-hidden": "true" }, "\u2766"), /* @__PURE__ */ React.createElement("button", { title: marked ? "Remove bookmark" : "Bookmark this page", "aria-pressed": marked, className: "ribbon", onClick: () => bookmark(p.url) }, /* @__PURE__ */ React.createElement(Icon, { i: "bookmark", fill: marked, s: 15 }))), p.ctx && /* @__PURE__ */ React.createElement("div", { className: "ctx" }, /* @__PURE__ */ React.createElement(Icon, { i: "repeat-2", s: 16 }), p.ctx), /* @__PURE__ */ React.createElement("div", { className: "row" }, /* @__PURE__ */ React.createElement("a", { href: profileURL(main[1]), "aria-label": main[1] + " profile", ...external }, /* @__PURE__ */ React.createElement(Avatar, { name: main[0], url: main[4] })), /* @__PURE__ */ React.createElement("div", { className: "body" }, /* @__PURE__ */ React.createElement("div", { className: "heading", style: { marginBottom: p.height && [78, 94, 92, 108].includes(p.height - p.lines[0] - (p.more ? 20 : 0) - (p.media[0]?.[2] || 0)) ? 2 : 4 } }, /* @__PURE__ */ React.createElement(Byline, { n: main, utc: p.utc, post: p.url }), /* @__PURE__ */ React.createElement("button", { title: "More", onClick: () => set(!open) }, /* @__PURE__ */ React.createElement(Icon, { i: "ellipsis", s: 18 })), open && /* @__PURE__ */ React.createElement("div", { className: "menu", onClick: () => set(false) }, /* @__PURE__ */ React.createElement("a", { href: p.url, ...external }, "Open on X"), /* @__PURE__ */ React.createElement("button", { onClick: () => copy(p.url) }, "Copy link"), /* @__PURE__ */ React.createElement("button", { onClick: () => bookmark(p.url) }, marked ? "Remove bookmark" : "Bookmark locally"))), /* @__PURE__ */ React.createElement("div", { className: "content" }, p.topics.includes("Events") && /* @__PURE__ */ React.createElement("div", { className: "eventLabel" }, "Event"), p.tags.map((t) => /* @__PURE__ */ React.createElement("div", { className: "tag", key: t }, t)), p.reply && /* @__PURE__ */ React.createElement("div", { className: "muted" }, p.reply), /* @__PURE__ */ React.createElement(Text, { value: p.texts[0], lines: p.lines[0] }), p.grok && /* @__PURE__ */ React.createElement("div", { className: "grokcard" }, /* @__PURE__ */ React.createElement("div", null, p.grok)), p.more && !p.grok && /* @__PURE__ */ React.createElement("a", { className: "blue outbound", href: p.url, ...external }, "Read full post on X"), /* @__PURE__ */ React.createElement(Media, { p, destination }), p.article && !quote && /* @__PURE__ */ React.createElement(ArticlePreview, { value: p.article }), p.card && !p.media.length && (destination ? /* @__PURE__ */ React.createElement("a", { className: "cardTarget", href: destination, ...external }, /* @__PURE__ */ React.createElement(Preview, { value: p.card })) : /* @__PURE__ */ React.createElement(Preview, { value: p.card, unresolved: !!p.source })), quote && /* @__PURE__ */ React.createElement("div", { className: "quote" + (thumb ? " thumb" : "") }, thumb && (thumb[0].includes("/media/") ? /* @__PURE__ */ React.createElement(Photo, { src: thumb[0] }) : /* @__PURE__ */ React.createElement("img", { src: thumb[0], loading: "lazy", alt: "" })), /* @__PURE__ */ React.createElement(Byline, { n: quote, quote: true }), /* @__PURE__ */ React.createElement(Text, { value: p.texts[1], lines: p.lines[1] }), !thumb && /* @__PURE__ */ React.createElement(Media, { p, q: true, destination }), p.article && /* @__PURE__ */ React.createElement(ArticlePreview, { value: p.article }), p.names.slice(2).map((n, j) => /* @__PURE__ */ React.createElement("div", { key: j, className: "quote nested" }, nestedImage && (nestedImage.includes("/media/") ? /* @__PURE__ */ React.createElement(Photo, { src: nestedImage }) : /* @__PURE__ */ React.createElement("img", { src: nestedImage, loading: "lazy", alt: "" })), /* @__PURE__ */ React.createElement(Byline, { n, quote: true }), /* @__PURE__ */ React.createElement(Text, { value: p.texts[j + 2], lines: p.lines[j + 2] })))), p.note && /* @__PURE__ */ React.createElement("div", { className: "note" }, /* @__PURE__ */ React.createElement("b", null, "Readers added context"), /* @__PURE__ */ React.createElement(Text, { value: p.note })), p.source && !p.article && /* @__PURE__ */ React.createElement("div", { className: "muted" }, destination ? /* @__PURE__ */ React.createElement("a", { className: "outbound", href: destination, ...external }, "From ", p.source, " \u2197") : /* @__PURE__ */ React.createElement(React.Fragment, null, "From ", p.source, " \xB7 ", /* @__PURE__ */ React.createElement("a", { className: "outbound", href: p.url, ...external }, "View post on X"))), !quote && !p.article && !p.media.length && !p.texts[0] && /* @__PURE__ */ React.createElement("span", { className: "blue" }, "Open post on X")), /* @__PURE__ */ React.createElement(Sources, { p }), /* @__PURE__ */ React.createElement("div", { className: "actions" }, ["message-circle", "repeat-2", "heart"].map((i, k) => /* @__PURE__ */ React.createElement("span", { key: i, title: ["Replies", "Reposts", "Likes"][k] }, /* @__PURE__ */ React.createElement(Icon, { i, s: 17 }), p.counts[k] || "0")), /* @__PURE__ */ React.createElement("button", { className: marked ? "blue" : "", title: "Bookmark locally", "aria-pressed": marked, onClick: () => bookmark(p.url) }, /* @__PURE__ */ React.createElement(Icon, { i: "bookmark", fill: marked, s: 18 })), /* @__PURE__ */ React.createElement("button", { "aria-label": "Share post", title: "Share post", onClick: () => sharePost(p.url, copy) }, /* @__PURE__ */ React.createElement(Icon, { i: "upload", s: 17 }))))));
+  return /* @__PURE__ */ React.createElement("article", { "data-id": p.url.split("/").pop(), style: { "--estimate": (p.height || 350) + "px" } }, book && /* @__PURE__ */ React.createElement("div", { className: "folio" }, /* @__PURE__ */ React.createElement("i", { "aria-hidden": "true" }, "\u2766"), /* @__PURE__ */ React.createElement("button", { title: marked ? "Remove bookmark" : "Bookmark this page", "aria-pressed": marked, className: "ribbon", onClick: () => bookmark(p.url) }, /* @__PURE__ */ React.createElement(Icon, { i: "bookmark", fill: marked, s: 15 }))), p.ctx && /* @__PURE__ */ React.createElement("div", { className: "ctx" }, /* @__PURE__ */ React.createElement(Icon, { i: "repeat-2", s: 16 }), p.ctx), /* @__PURE__ */ React.createElement("div", { className: "row" }, /* @__PURE__ */ React.createElement("a", { href: profileURL(main[1]), "aria-label": main[1] + " profile", ...external }, /* @__PURE__ */ React.createElement(Avatar, { name: main[0], url: main[4] })), /* @__PURE__ */ React.createElement("div", { className: "body" }, /* @__PURE__ */ React.createElement("div", { className: "heading", style: { marginBottom: p.height && [78, 94, 92, 108].includes(p.height - p.lines[0] - (p.more ? 20 : 0) - (p.media[0]?.[2] || 0)) ? 2 : 4 } }, /* @__PURE__ */ React.createElement(Byline, { n: main, utc: p.utc, post: p.url }), /* @__PURE__ */ React.createElement("button", { title: "More", onClick: () => set(!open) }, /* @__PURE__ */ React.createElement(Icon, { i: "ellipsis", s: 18 })), open && /* @__PURE__ */ React.createElement("div", { className: "menu", onClick: () => set(false) }, /* @__PURE__ */ React.createElement("a", { href: p.url, ...external }, "Open on X"), /* @__PURE__ */ React.createElement("button", { onClick: () => copy(p.url) }, "Copy link"), /* @__PURE__ */ React.createElement("button", { onClick: () => bookmark(p.url) }, marked ? "Remove bookmark" : "Bookmark locally"))), /* @__PURE__ */ React.createElement("div", { className: "content" }, p.topics.includes("Events") && /* @__PURE__ */ React.createElement("div", { className: "eventLabel" }, "Event"), p.tags.map((t) => /* @__PURE__ */ React.createElement("div", { className: "tag", key: t }, t)), p.reply && /* @__PURE__ */ React.createElement("div", { className: "muted" }, p.reply), /* @__PURE__ */ React.createElement(Text, { value: p.texts[0], lines: p.lines[0] }), p.grok && /* @__PURE__ */ React.createElement("div", { className: "grokcard" }, /* @__PURE__ */ React.createElement("div", null, p.grok)), p.more && !p.grok && /* @__PURE__ */ React.createElement("a", { className: "blue outbound", href: p.url, ...external }, "Read full post on X"), /* @__PURE__ */ React.createElement(Media, { p, destination }), p.article && !quote && /* @__PURE__ */ React.createElement(ArticlePreview, { value: p.article }), p.card && !p.media.length && (destination ? /* @__PURE__ */ React.createElement("a", { className: "cardTarget", href: destination, ...external }, /* @__PURE__ */ React.createElement(Preview, { value: p.card })) : /* @__PURE__ */ React.createElement(Preview, { value: p.card, unresolved: !!p.source })), quote && /* @__PURE__ */ React.createElement("div", { className: "quote" + (thumb ? " thumb" : "") }, thumb && (thumb[0].includes("/media/") ? /* @__PURE__ */ React.createElement(Photo, { src: thumb[0] }) : /* @__PURE__ */ React.createElement(PageImage, { src: thumb[0], loading: "lazy", alt: "" })), /* @__PURE__ */ React.createElement(Byline, { n: quote, quote: true }), /* @__PURE__ */ React.createElement(Text, { value: p.texts[1], lines: p.lines[1] }), !thumb && /* @__PURE__ */ React.createElement(Media, { p, q: true, destination }), p.article && /* @__PURE__ */ React.createElement(ArticlePreview, { value: p.article }), p.names.slice(2).map((n, j) => /* @__PURE__ */ React.createElement("div", { key: j, className: "quote nested" }, nestedImage && (nestedImage.includes("/media/") ? /* @__PURE__ */ React.createElement(Photo, { src: nestedImage }) : /* @__PURE__ */ React.createElement(PageImage, { src: nestedImage, loading: "lazy", alt: "" })), /* @__PURE__ */ React.createElement(Byline, { n, quote: true }), /* @__PURE__ */ React.createElement(Text, { value: p.texts[j + 2], lines: p.lines[j + 2] })))), p.note && /* @__PURE__ */ React.createElement("div", { className: "note" }, /* @__PURE__ */ React.createElement("b", null, "Readers added context"), /* @__PURE__ */ React.createElement(Text, { value: p.note })), p.source && !p.article && /* @__PURE__ */ React.createElement("div", { className: "muted" }, destination ? /* @__PURE__ */ React.createElement("a", { className: "outbound", href: destination, ...external }, "From ", p.source, " \u2197") : /* @__PURE__ */ React.createElement(React.Fragment, null, "From ", p.source, " \xB7 ", /* @__PURE__ */ React.createElement("a", { className: "outbound", href: p.url, ...external }, "View post on X"))), !quote && !p.article && !p.media.length && !p.texts[0] && /* @__PURE__ */ React.createElement("span", { className: "blue" }, "Open post on X")), /* @__PURE__ */ React.createElement(Sources, { p }), /* @__PURE__ */ React.createElement("div", { className: "actions" }, ["message-circle", "repeat-2", "heart"].map((i, k) => /* @__PURE__ */ React.createElement("span", { key: i, title: ["Replies", "Reposts", "Likes"][k] }, /* @__PURE__ */ React.createElement(Icon, { i, s: 17 }), p.counts[k] || "0")), /* @__PURE__ */ React.createElement("button", { className: marked ? "blue" : "", title: "Bookmark locally", "aria-pressed": marked, onClick: () => bookmark(p.url) }, /* @__PURE__ */ React.createElement(Icon, { i: "bookmark", fill: marked, s: 18 })), /* @__PURE__ */ React.createElement("button", { "aria-label": "Share post", title: "Share post", onClick: () => sharePost(p.url, copy) }, /* @__PURE__ */ React.createElement(Icon, { i: "upload", s: 17 }))))));
 }
 const topics = ["All topics", "Events", "AI & ML", "Development", "Hardware", "Robotics & space", "Security & cloud", "Apps & products"];
 const fmt = (n) => n.toLocaleString("en-US");
@@ -1076,40 +1090,21 @@ function bindScrub(node, count, current, preview, commit) {
     cancel();
   };
 }
-function PageScrubber({ list, current, rail, render, commit, offsets }) {
+function PageScrubber({ list, current, commit, scrub, setScrub }) {
   const node = useRef(null);
-  const [preview, setPreview] = state(null);
-  const n = preview ?? current, active = preview !== null;
-  const [flip, setFlip] = state(null);
+  const active = !!scrub?.held, n = active ? scrub.to : current;
   React.useLayoutEffect(() => {
-    if (!flip || active) return;
-    const dismiss = () => setFlip(null);
-    const el = rail.current;
-    el.addEventListener("pointerdown", dismiss, true);
-    return () => el.removeEventListener("pointerdown", dismiss, true);
-  }, [flip, active]);
-  const desired = useRef(current);
-  function show(index, landing) {
-    const from = desired.current ?? current;
-    setPreview(index);
-    const target = index ?? landing;
-    desired.current = target;
-    if (target == null || matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      if (landing != null && landing !== current) paperSound.play("turn");
-      setFlip(null);
-      return;
+    function show(index, landing) {
+      const to = index ?? landing;
+      if (to == null) {
+        setScrub(null);
+        return;
+      }
+      if (landing != null && landing !== current && matchMedia("(prefers-reduced-motion: reduce)").matches) paperSound.play("turn");
+      setScrub((old) => ({ from: old?.from ?? current, to, held: index != null }));
     }
-    setFlip((old) => old || (target !== from ? { from } : null));
-  }
-  const finish = React.useCallback((page) => {
-    const to = desired.current;
-    setFlip(to == null || page === to ? null : { from: page });
-  }, []);
-  React.useLayoutEffect(() => {
-    if (current !== desired.current) setFlip(null);
-    desired.current = current;
     return bindScrub(node.current, list.length, current, show, commit);
-  }, [list, current, commit]);
+  }, [list, current, commit, setScrub]);
   const label = "Page " + fmt(n + 1) + " of " + fmt(list.length);
   const percent = active ? n / Math.max(1, list.length - 1) : (n + 1) / list.length;
   return /* @__PURE__ */ React.createElement(
@@ -1128,11 +1123,7 @@ function PageScrubber({ list, current, rail, render, commit, offsets }) {
       title: list.length > 1 ? "Hold and slide to browse pages" : label
     },
     /* @__PURE__ */ React.createElement("span", { className: "pageNumber" }, label),
-    /* @__PURE__ */ React.createElement("div", { className: "meter" }, /* @__PURE__ */ React.createElement("div", { style: { width: percent * 100 + "%" } })),
-    rail.current && ReactDOM.createPortal(
-      flip && flip.from < list.length && (active || desired.current === current) ? /* @__PURE__ */ React.createElement(MemoScrubFlip, { key: flip.from, from: flip.from, desired, list, render, offsets, finish }) : active && n !== current ? /* @__PURE__ */ React.createElement("div", { className: "pageSample", inert: "", "aria-hidden": "true" }, /* @__PURE__ */ React.createElement("div", { className: "leaf" }, render(list[n]))) : null,
-      rail.current.parentElement
-    )
+    /* @__PURE__ */ React.createElement("div", { className: "meter" }, /* @__PURE__ */ React.createElement("div", { style: { width: percent * 100 + "%" } }))
   );
 }
 function printThrough({ face, flap }, top) {
@@ -1194,61 +1185,111 @@ function advanceStack(stack, target, ms, sound) {
   }
   return changed;
 }
-function ScrubFlip({ from, desired, render, list, offsets, finish }) {
-  const root = useRef(null), stack = useRef({ pages: [{ n: from, p: 0 }], elapsed: 100 });
-  const [visible, setVisible] = state([from]);
-  const sheets = useRef(/* @__PURE__ */ new Map());
+function ScrubFlip({ rail, list, current, render, offsets, scrub, finish }) {
+  const stack = useRef(null), sheets = useRef(/* @__PURE__ */ new Map()), target = useRef(null);
+  const [visible, setVisible] = state([]);
+  const running = !!scrub;
+  const reduced = running && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function clear(sheet) {
+    const { slide, mask, face, flap, ridge } = sheet;
+    flap.replaceChildren();
+    for (const node of [mask, face, flap, ridge]) node.removeAttribute("style");
+    slide.classList.remove("fanning", "turning", "passing");
+    slide.style.zIndex = "";
+  }
   function paint() {
-    const fold = stack.current.fold ?? 1;
-    for (const { n, p } of stack.current.pages) {
+    const s = stack.current;
+    for (const { n, p } of s.pages) {
       const sheet = sheets.current.get(n);
-      if (sheet) bendSheet(sheet, p * p * (3 - 2 * p), fold);
+      if (sheet) bendSheet(sheet, p * p * (3 - 2 * p), s.fold);
     }
   }
   React.useLayoutEffect(() => {
-    const el = root.current;
-    const { width: w, height: h } = el.getBoundingClientRect();
-    const next = /* @__PURE__ */ new Map();
-    visible.forEach((n, i) => {
-      const mask = el.children[i];
-      let sheet = sheets.current.get(n);
-      if (!sheet) {
-        sheet = { w, h, grip: 0.86 + 0.04 * (n % 3), mask, face: mask.children[0], flap: mask.children[1], ridge: mask.children[2] };
-        const top = offsets.current.get(list[n].url) || 0;
-        mask.querySelector("article").scrollTop = top;
-        if (visible.length <= 3) printThrough(sheet, top);
-      }
-      next.set(n, sheet);
-    });
-    sheets.current = next;
-    paint();
-  }, [visible]);
-  React.useLayoutEffect(() => {
-    let last = performance.now(), frame;
+    target.current = scrub;
+    if (!running) return;
+    let s = stack.current;
+    if (!s) {
+      s = stack.current = { pages: [{ n: scrub.from, p: 0 }], elapsed: 100, fold: 1 };
+      setVisible([scrub.from]);
+    }
+    if (reduced) {
+      s.pages = [{ n: scrub.to, p: 0 }];
+      setVisible([scrub.to]);
+    }
+    if (s.frame) return;
+    let last = performance.now();
     function tick(now) {
-      const target = desired.current;
-      if (target == null) return;
-      const s = stack.current;
+      s.frame = 0;
+      const next = target.current;
+      if (!next) return;
       const ms = Math.max(0, Math.min(50, now - last));
-      const changed = advanceStack(s, target, ms, paperSound.play);
+      last = now;
+      const changed = advanceStack(s, next.to, ms, paperSound.play);
       const depth = s.pages.length - 1;
       const fold = depth >= 4 ? 0.23 : depth === 3 ? 0.31 : depth === 2 ? 0.5 : 1;
-      s.fold = (s.fold ?? 1) + (fold - (s.fold ?? 1)) * (1 - Math.exp(-ms / 56));
-      last = now;
-      if (s.pages.length === 1 && s.pages[0].n === target) {
-        finish(target);
+      s.fold += (fold - s.fold) * (1 - Math.exp(-ms / 56));
+      if (changed) setVisible(s.pages.map((page) => page.n));
+      if (!depth && s.pages[0].n === next.to) {
+        s.interval = s.stride = void 0;
+        s.elapsed = 100;
+        if (!next.held) finish(null);
         return;
       }
-      if (changed) setVisible(s.pages.map((page) => page.n));
-      paint();
-      frame = requestAnimationFrame(tick);
+      if (!changed) paint();
+      s.frame = requestAnimationFrame(tick);
     }
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, []);
-  return /* @__PURE__ */ React.createElement("div", { ref: root, className: "pageSample turning", inert: "", "aria-hidden": "true" }, visible.map((n) => /* @__PURE__ */ React.createElement("div", { key: n, className: "mask", style: { zIndex: list.length - n } }, /* @__PURE__ */ React.createElement("div", { className: "leaf" }, render(list[n])), /* @__PURE__ */ React.createElement("div", { className: "reverse" }), /* @__PURE__ */ React.createElement("div", { className: "ridge" }))));
+    s.frame = requestAnimationFrame(tick);
+  }, [scrub, reduced]);
+  React.useLayoutEffect(() => {
+    if (!running) return;
+    return () => {
+      cancelAnimationFrame(stack.current?.frame);
+      stack.current = null;
+      for (const sheet of sheets.current.values()) clear(sheet);
+      sheets.current.clear();
+      setVisible([]);
+    };
+  }, [running]);
+  React.useLayoutEffect(() => {
+    if (!running || !visible.length || !stack.current) return;
+    const el = rail.current;
+    const { width: w, height: h } = el.getBoundingClientRect();
+    const next = /* @__PURE__ */ new Map();
+    for (const n of visible) {
+      const slide = el.children[n], mask = slide?.firstElementChild;
+      if (!mask) continue;
+      let sheet = sheets.current.get(n);
+      if (!sheet || sheet.mask !== mask) {
+        sheet = { w, h, grip: 0.86 + 0.04 * (n % 3), slide, mask, face: mask.children[0], flap: mask.children[1], ridge: mask.children[2] };
+        const article = sheet.face.querySelector("article");
+        if (n !== scrub.from) article.scrollTop = offsets.current.get(list[n].url) || 0;
+        slide.classList.add("fanning", "turning");
+        slide.style.zIndex = String(list.length - n + 2);
+        if (!reduced && visible.length <= 3) printThrough(sheet, article.scrollTop);
+        if (n !== scrub.from && n !== scrub.to && visible.length > 2) slide.classList.add("passing");
+      }
+      if (visible.length === 1 || n === scrub.to) slide.classList.remove("passing");
+      next.set(n, sheet);
+    }
+    for (const [n, sheet] of sheets.current) if (!next.has(n)) clear(sheet);
+    sheets.current = next;
+    paint();
+  }, [visible, running]);
+  const blanks = React.useMemo(() => list.map((p) => /* @__PURE__ */ React.createElement("div", { key: p.url, className: "slide", tabIndex: -1, inert: "" })), [list]);
+  const slides = blanks.slice();
+  const mounted = new Set(running ? visible : []);
+  for (let n = current - 2; n <= current + 2; n++) mounted.add(n);
+  if (scrub) mounted.add(scrub.from);
+  for (const n of mounted) {
+    const p = list[n];
+    if (!p) continue;
+    slides[n] = /* @__PURE__ */ React.createElement("div", { className: "slide", key: p.url, "aria-current": current === n ? "true" : void 0, tabIndex: current === n ? 0 : -1, inert: n !== current ? "" : void 0 }, /* @__PURE__ */ React.createElement("div", { className: "mask" }, /* @__PURE__ */ React.createElement("div", { className: "leaf" }, /* @__PURE__ */ React.createElement(PageContent, { post: p, render, priority: n === current || n === scrub?.to ? "high" : "low" })), /* @__PURE__ */ React.createElement("div", { className: "reverse" }), /* @__PURE__ */ React.createElement("div", { className: "ridge" })));
+  }
+  return /* @__PURE__ */ React.createElement("div", { className: "deck", ref: rail, "aria-label": "Book pages" }, slides);
 }
-const MemoScrubFlip = React.memo(ScrubFlip);
+const PageContent = React.memo(function PageContent2({ post, render, priority }) {
+  return /* @__PURE__ */ React.createElement(BookPage.Provider, { value: priority }, render(post));
+});
 function bindTurn(el, index, commit, offset, exitIssue, sound) {
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
   let drag = null, turn = null, frame = 0, settling = false, block = false, lastWheel = -Infinity;
@@ -1427,6 +1468,7 @@ function bindTurn(el, index, commit, offset, exitIssue, sound) {
 function Deck({ list, filters, render, exitIssue }) {
   const rail = useRef(null), offsets = useRef(/* @__PURE__ */ new Map());
   const [active, setActive] = state(0);
+  const [scrub, setScrub] = state(null);
   const key = filterKey(filters);
   const anchor = useRef(null);
   const kept = anchor.current?.list !== list ? list.findIndex((p) => p.url === anchor.current?.url) : -1;
@@ -1446,6 +1488,7 @@ function Deck({ list, filters, render, exitIssue }) {
     }
   }
   React.useLayoutEffect(() => {
+    setScrub(null);
     const last = historyEntries().find((p) => filterKey(p) === key);
     const index = kept >= 0 ? kept : Math.max(0, list.findIndex((p) => p.url === last?.url));
     if (last && !offsets.current.has(last.url)) offsets.current.set(last.url, Math.max(0, 54 - last.top));
@@ -1454,13 +1497,19 @@ function Deck({ list, filters, render, exitIssue }) {
   }, [list]);
   React.useLayoutEffect(() => {
     const el = rail.current;
+    if (scrub) {
+      motion.current = null;
+      const stop = () => setScrub(null);
+      if (!scrub.held) el.addEventListener("pointerdown", stop, true);
+      return () => el.removeEventListener("pointerdown", stop, true);
+    }
     const controller = bindTurn(el, i, setActive, (n) => offsets.current.get(list[n].url) || 0, () => {
       save(i);
       exitIssue();
     }, paperSound.play);
     motion.current = controller;
     return () => controller.dispose();
-  }, [i, list]);
+  }, [i, list, !!scrub, scrub?.held]);
   React.useLayoutEffect(() => {
     const el = rail.current;
     if (!el.children[i]?.querySelector("article")) return;
@@ -1486,7 +1535,10 @@ function Deck({ list, filters, render, exitIssue }) {
     };
   }, [i, list]);
   function go(delta) {
-    motion.current?.go(delta);
+    if (scrub) {
+      setScrub(null);
+      setActive(Math.max(0, Math.min(i + delta, list.length - 1)));
+    } else motion.current?.go(delta);
   }
   useEffect(() => {
     const keydown = (e) => {
@@ -1505,21 +1557,11 @@ function Deck({ list, filters, render, exitIssue }) {
     };
     window.addEventListener("keydown", keydown);
     return () => window.removeEventListener("keydown", keydown);
-  }, [i, list]);
-  return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "binding", style: { "--read": i / Math.max(1, list.length - 1), "--remaining": (list.length - 1 - i) / Math.max(1, list.length - 1) } }, [3, 2, 1].map((level) => /* @__PURE__ */ React.createElement("div", { key: level, className: level === 3 ? "paperLayer base" : "paperLayer", style: { "--level": level }, "aria-hidden": "true" })), /* @__PURE__ */ React.createElement("div", { className: "deck", ref: rail, "aria-label": "Book pages" }, list.map((p, n) => /* @__PURE__ */ React.createElement(
-    "div",
-    {
-      className: "slide",
-      key: p.url,
-      "aria-current": i === n ? "true" : void 0,
-      tabIndex: i === n ? 0 : -1,
-      inert: n !== i ? "" : void 0
-    },
-    Math.abs(n - i) <= 2 && /* @__PURE__ */ React.createElement("div", { className: "mask" }, /* @__PURE__ */ React.createElement("div", { className: "leaf" }, render(p)), /* @__PURE__ */ React.createElement("div", { className: "reverse" }), /* @__PURE__ */ React.createElement("div", { className: "ridge" }))
-  ))), /* @__PURE__ */ React.createElement(LinenSeam, null)), /* @__PURE__ */ React.createElement("div", { role: "navigation", className: "steps", "aria-label": "Post navigation" }, /* @__PURE__ */ React.createElement("button", { disabled: !i, "aria-label": "Previous post", onClick: (e) => {
+  }, [i, list, !!scrub]);
+  return /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "binding", style: { "--read": i / Math.max(1, list.length - 1), "--remaining": (list.length - 1 - i) / Math.max(1, list.length - 1) } }, [3, 2, 1].map((level) => /* @__PURE__ */ React.createElement("div", { key: level, className: level === 3 ? "paperLayer base" : "paperLayer", style: { "--level": level }, "aria-hidden": "true" })), /* @__PURE__ */ React.createElement(ScrubFlip, { rail, list, current: i, render, offsets, scrub, finish: setScrub }), /* @__PURE__ */ React.createElement(LinenSeam, null)), /* @__PURE__ */ React.createElement("div", { role: "navigation", className: "steps", "aria-label": "Post navigation" }, /* @__PURE__ */ React.createElement("button", { disabled: !i, "aria-label": "Previous post", onClick: (e) => {
     if (e.detail) e.currentTarget.blur();
     go(-1);
-  } }, "\u2190"), /* @__PURE__ */ React.createElement(PageScrubber, { list, current: i, rail, offsets, render, commit: setActive }), /* @__PURE__ */ React.createElement("button", { disabled: i === list.length - 1, "aria-label": "Next post", onClick: (e) => {
+  } }, "\u2190"), /* @__PURE__ */ React.createElement(PageScrubber, { list, current: i, scrub, setScrub, commit: setActive }), /* @__PURE__ */ React.createElement("button", { disabled: i === list.length - 1, "aria-label": "Next post", onClick: (e) => {
     if (e.detail) e.currentTarget.blur();
     go(1);
   } }, "\u2192")));
