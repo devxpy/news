@@ -1,12 +1,12 @@
 const { useState: state, useEffect, useRef } = React;
-const external = { target: "_blank", rel: "noreferrer", onClick: openXInSafari };
-function openXInSafari(event) {
+const external = { target: "_blank", rel: "noreferrer", onClick: openExternalInSafari };
+function openExternalInSafari(event) {
   if (!appleMobile || !installed() || event.defaultPrevented || event.button !== 0 ||
       event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   const link = event.currentTarget;
-  if (link.protocol !== "https:" || !/(^|\.)(x\.com|twitter\.com)$/i.test(link.hostname)) return;
-  // iOS opens ordinary _blank links inside the Home Screen app.
-  window.location.href = "x-safari-" + link.href;
+  if (!link.href || !["https:", "http:"].includes(link.protocol)) return;
+  // iOS opens _blank inside the PWA. Safari's handoff scheme requires HTTPS.
+  window.location.href = link.href.replace(/^https?:/, "x-safari-https:");
   event.preventDefault();
 }
 function Icon({ i, s = 20, fill = false }) {
