@@ -1,5 +1,14 @@
 const { useState: state, useEffect, useRef } = React;
-const external = { target: "_blank", rel: "noreferrer" };
+const external = { target: "_blank", rel: "noreferrer", onClick: openXInSafari };
+function openXInSafari(event) {
+  if (!appleMobile || !installed() || event.defaultPrevented || event.button !== 0 ||
+      event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const link = event.currentTarget;
+  if (link.protocol !== "https:" || !/(^|\.)(x\.com|twitter\.com)$/i.test(link.hostname)) return;
+  // iOS opens ordinary _blank links inside the Home Screen app.
+  window.location.href = "x-safari-" + link.href;
+  event.preventDefault();
+}
 function Icon({ i, s = 20, fill = false }) {
   return /* @__PURE__ */ React.createElement("svg", { width: s, height: s, stroke: "currentColor", strokeWidth: "1.9", strokeLinecap: "round", strokeLinejoin: "round", fill: fill ? "currentColor" : "none", "aria-hidden": "true" }, /* @__PURE__ */ React.createElement("use", { href: "#i-" + i }));
 }
