@@ -26,14 +26,55 @@ function PageImage({ src, loading, ...props }) {
   }
   return priority ? /* @__PURE__ */ React.createElement("img", { ...props, fetchpriority: priority, "data-print": ready === src ? "ready" : "pending", src, onLoad: loaded, loading: "eager", decoding: "async" }) : /* @__PURE__ */ React.createElement("img", { ...props, loading, src });
 }
-function Avatar({ url, name = "", s = 40 }) {
-  return /* @__PURE__ */ React.createElement("span", { className: "avatar", style: { width: s, height: s } }, Array.from(name)[0], url && /* @__PURE__ */ React.createElement("img", { loading: "lazy", src: url, alt: "", onError: (e) => e.currentTarget.hidden = true }));
+// The feed can attach a different account's image to a quoted byline.
+const quoteAvatars = new Map();
+function quoteAvatar(handle) {
+  if (!quoteAvatars.has(handle)) {
+    const request = fetch("https://api.fxtwitter.com/" + handle, {
+      credentials: "omit", referrerPolicy: "no-referrer", redirect: "error"
+    }).then(async (response) => {
+      if (!response.ok) throw Error("Profile unavailable");
+      const { user } = await response.json();
+      if (user?.screen_name?.toLowerCase() !== handle ||
+          !/^https:\/\/pbs\.twimg\.com\/profile_images\//.test(user.avatar_url)) return null;
+      return user.avatar_url;
+    }).catch(() => {
+      quoteAvatars.delete(handle);
+      return null;
+    });
+    quoteAvatars.set(handle, request);
+  }
+  return quoteAvatars.get(handle);
+}
+function QuoteAvatar({ user, name }) {
+  const ref = useRef(null);
+  const [url, setUrl] = state(null);
+  useEffect(() => {
+    if (!/^@[a-z0-9_]{1,15}$/i.test(user)) return;
+    let active = true;
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      observer.disconnect();
+      quoteAvatar(user.slice(1).toLowerCase()).then((src) => {
+        if (active) setUrl(src);
+      });
+    }, { rootMargin: "300px" });
+    observer.observe(ref.current);
+    return () => {
+      active = false;
+      observer.disconnect();
+    };
+  }, [user]);
+  return React.createElement(Avatar, { avatarRef: ref, s: 24, url, name });
+}
+function Avatar({ url, name = "", s = 40, avatarRef }) {
+  return /* @__PURE__ */ React.createElement("span", { ref: avatarRef, className: "avatar", style: { width: s, height: s } }, Array.from(name)[0], url && /* @__PURE__ */ React.createElement("img", { loading: "lazy", src: url, alt: "", onError: (e) => e.currentTarget.hidden = true }));
 }
 function Badge() {
   return /* @__PURE__ */ React.createElement("svg", { width: "18", height: "18", viewBox: "0 0 24 24" }, /* @__PURE__ */ React.createElement("path", { fill: "#1d9bf0", d: "M12 0l3 2 3.6.3 1.5 3.3L23 8l-.5 4L23 16l-3 2.4-1.4 3.2-3.6.4-3 2-3-2-3.6-.4L4 18.4 1 16l.5-4L1 8l3-2.4 1.4-3.3L9 2z" }), /* @__PURE__ */ React.createElement("path", { d: "m7 12 3.3 3.2 6.8-7", fill: "none", stroke: "#000", strokeWidth: "2.4" }));
 }
-function Byline({ n: [name, user, date, verified, img], quote = false, utc, post }) {
-  return /* @__PURE__ */ React.createElement("div", { className: "byline" }, /* @__PURE__ */ React.createElement("a", { className: "profile", href: profileURL(user), ...external, title: user }, quote && /* @__PURE__ */ React.createElement(Avatar, { s: 24, url: img, name }), /* @__PURE__ */ React.createElement("b", null, name), verified && /* @__PURE__ */ React.createElement(Badge, null), /* @__PURE__ */ React.createElement("span", null, user)), /* @__PURE__ */ React.createElement("span", null, "\xB7"), utc ? /* @__PURE__ */ React.createElement("a", { className: "postTime", href: post, ...external, title: utc }, /* @__PURE__ */ React.createElement(TimeStamp, { utc })) : /* @__PURE__ */ React.createElement("time", null, date));
+function Byline({ n: [name, user, date, verified], quote = false, utc, post }) {
+  return /* @__PURE__ */ React.createElement("div", { className: "byline" }, /* @__PURE__ */ React.createElement("a", { className: "profile", href: profileURL(user), ...external, title: user }, quote && /* @__PURE__ */ React.createElement(QuoteAvatar, { key: user, user, name }), /* @__PURE__ */ React.createElement("b", null, name), verified && /* @__PURE__ */ React.createElement(Badge, null), /* @__PURE__ */ React.createElement("span", null, user)), /* @__PURE__ */ React.createElement("span", null, "\xB7"), utc ? /* @__PURE__ */ React.createElement("a", { className: "postTime", href: post, ...external, title: utc }, /* @__PURE__ */ React.createElement(TimeStamp, { utc })) : /* @__PURE__ */ React.createElement("time", null, date));
 }
 const inlineToken = /(https?:\/\/[^\s<>"“”…]+|(?<![\w@./-])(?:www\.)?(?:[a-z\d-]+\.)+(?:com|org|ai|io|net|co|dev|app|edu|gov|xyz|tech|me|gg|tools|news|so|sh|ly|page|uk|de|in|us|eu|fr|tv)\b(?:[/?#][^\s<>"“”…]*)?|(?<![\w@])@[a-z\d_]+|#[\p{L}\d_]+)/giu;
 function webURL(raw) {
